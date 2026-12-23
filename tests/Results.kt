@@ -1,11 +1,97 @@
 package org.questtools.rootcleanup
 
+import java.io.IOException
+
 fun main() {
     check(uidResult(0, "0\n") == Result.YES)
     check(uidResult(0, "10234") == Result.NO)
     check(uidResult(1, "0") == Result.UNKNOWN)
-    check(uidResult(0, "") == Result.UNKNOWN)
-    check(uidResult(0, "denied") == Result.UNKNOWN)
-    check(uidResult(0, "warning\n0") == Result.UNKNOWN)
-    println("6 UID tests passed")
+    for (value in listOf("", "denied", "warning\n0", "+0", "-1", "4294967296")) {
+        check(uidResult(0, value) == Result.UNKNOWN)
+    }
+    val ids = listOf("tir.am.isu", "com.sukisu.nova", "com.lumi.singularity",
+        "com.singularity.magisk", "com.topjohnwu.magisk")
+    check(apps.keys.toList() == ids)
+    check(ids.all { packageFinding(it, Result.YES).advice.isNotBlank() })
+    check(packageFinding("tir.am.isu", Result.YES).advice.contains("Root on Boot"))
+    val paths = markerPaths("/system/bin:/system/bin/:relative:/other/bin::")
+    check(paths.size == paths.distinct().size)
+    check(paths.containsAll(listOf("/system/bin/su", "/other/bin/magisk", "/data/adb/ksud",
+        "/data/adb/ksu/bin/ksud", "/data/adb/magisk/su", "/data/adb/magisk/magisk")))
+    check(paths.none { it.contains("relative") })
+    val noApps = ids.map { packageFinding(it, Result.NO) }
+    val files = paths.map { fileFinding(it, if (it.startsWith("/data/adb/magisk/")) Result.UNKNOWN else Result.NO) }
+    val incomplete = ScanReport(rootUnknown("test unavailable"), noApps, files)
+    check(incomplete.found == 0 && incomplete.uncertain == 3 && incomplete.headline == "Scan incomplete")
+    val allBlocked = incomplete.copy(ordinaryFiles = paths.map {
+        fileFinding(it, if (it.startsWith("/data/adb/")) Result.UNKNOWN else Result.NO)
+    })
+    check(allBlocked.uncertain == 5 && allBlocked.found == 0)
+    val twoManagers = incomplete.copy(packages = ids.map { packageFinding(it, if (it in ids.take(2)) Result.YES else Result.NO) })
+    check(twoManagers.found == 2 && twoManagers.root.result == Result.UNKNOWN)
+    val ksud = incomplete.copy(ordinaryFiles = listOf(fileFinding("/data/adb/ksud", Result.YES)))
+    check(ksud.found == 1 && ksud.uncertain == 1 && ksud.root.result == Result.UNKNOWN)
+    check(incomplete.copy(root = rootResponse(0, "0")).headline == "Root access confirmed for this app")
+    check(readReply("0\n".byteInputStream()) == "0\n")
+    check(readReply("0".repeat(65).byteInputStream()).isEmpty())
+    val missing = runTest(1000) { throw IOException("test") }
+    check(missing.root.result == Result.UNKNOWN && "could not start" in missing.root.detail)
+    fun simulated(script: String, time: Long = 2000) = runTest(time) {
+        ProcessBuilder("/bin/sh", "-c", script).redirectErrorStream(true).start()
+    }
+    check(simulated("echo 10256").root.result == Result.NO)
+    val refused = simulated("echo denied >&2; exit 1")
+    check(refused.root.result == Result.UNKNOWN && "denied" in refused.root.detail)
+    val timeout = simulated("exec sleep 2", 40)
+    check(timeout.root.result == Result.UNKNOWN && "timed out" in timeout.root.detail)
+    for (bad in listOf("0", "0\nY\nN", "0\nY\nN\nU\n?\n", "warning\n0\nY\nN\nU\nD",
+        "1\nY\nY\nY\nY", "0\nY\nY\nY\nY\nY", "0\nY\nY\nY\nY\n\n")) {
+        val result = parseReply(0, bad)
+        check(result.root.result == Result.UNKNOWN && result.paths.isEmpty())
+    }
+    check(parseReply(1, "0\nY\nY\nY\nY").paths.isEmpty())
+    check(protectedPaths.size == 4 && protectedPaths.all { it in paths && it.startsWith("/data/adb/") })
+    // Run the actual fixed command using harmless shell functions for id and stat.
+    // No su process, local filesystem probes or superuser privileges are required.
+    val script = scanCommand.replace("/system/bin/stat", "test_stat")
+        .replace("/system/bin/id", "test_id")
+    val mock = """
+        test_id() { echo 0; }
+        test_stat() {
+            case "$3" in
+                /data/adb/ksud) echo 81ed ;;
+                /data/adb/ksu/bin/ksud) echo "stat: '$3': No such file or directory" >&2; return 1 ;;
+                /data/adb/magisk/su) echo "stat: '$3': Permission denied" >&2; return 1 ;;
+                /data/adb/magisk/magisk) echo "Private diagnostic" >&2; return 1 ;;
+                *) exit 9 ;;
+            esac
+        }
+    """.trimIndent() + "\n"
+    val granted = simulated(mock + script)
+    check(granted.root.result == Result.YES)
+    check(granted.paths.values.map { it.result } == listOf(Result.YES, Result.NO, Result.UNKNOWN, Result.UNKNOWN))
+    check(granted.paths.values.elementAt(2).advice.contains("denied"))
+    check(simulated(mock.replace("echo 0;", "echo 10345;") + script).root.result == Result.NO)
+    check(simulated(mock.replace("echo 0;", "return 1;") + script).root.result == Result.UNKNOWN)
+    check(simulated(mock.replace("echo 81ed", "echo warning") + script).paths.values.first().result == Result.UNKNOWN)
+    val audited = allBlocked.copy(root = granted.root, requested = true, elevated = granted.paths)
+    check(audited.found == 2 && audited.uncertain == 2)
+    val alreadySeen = fileFinding("/data/adb/ksu/bin/ksud", Result.YES)
+    check(audited.copy(ordinaryFiles = listOf(alreadySeen)).files.single().result == Result.YES)
+    check(allBlocked.copy(root = refused.root, requested = true).uncertain == 5)
+    val log = SessionLog()
+    val custom = fileFinding("/private-path-name/su", Result.NO)
+    log.recordScan(audited.copy(ordinaryFiles = audited.ordinaryFiles + custom), 123, true)
+    val text = log.snapshot()
+    check("123 ms" in text && "Root scan requested" in text && "With root • Found" in text)
+    check("Standard • Could not check" in text && "Access was denied" in text)
+    check("private-path-name" !in text && "Private diagnostic" !in text)
+    log.recordUninstallRequest("random.app")
+    check(log.snapshot() == text)
+    repeat(8) { log.recordUninstallRequest("tir.am.isu") }
+    check(!log.snapshot().contains("123 ms"))
+    check(log.snapshot().lines().count { it.contains("Uninstall requested") } == 8)
+    log.clear()
+    check(log.empty && log.snapshot().isEmpty())
+    println("Passed UID parsing, path and app lists, simulated manager and stat replies, timeout, result merging, log privacy, limits and clearing")
 }
