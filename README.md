@@ -1,58 +1,78 @@
-# Root Cleanup
+# Root Cleanup for Meta Quest
 
-An offline, 2D Android utility for Meta Quest. It helps you investigate leftover root tools and request app removal. It never changes a game, conceals root, deletes system files or resets your headset. A game may still report root after these checks.
+**Beta 3 · 1.0.0-beta.3 · Android version code 3**
 
-## Beta 1
+Root Cleanup is a 2D Kotlin app that runs offline. It checks for specific apps and file paths, explains the findings and lets you request an uninstall through Android. It never conceals root, changes a game, deletes system files or resets a device. It cannot guarantee that a game will accept the headset.
 
-[Download the beta APK](https://github.com/00naifaldweesh-netizen/RootCleanup/releases/download/v1.0.0-beta.1/RootCleanup-beta.apk) · [Release notes and SHA-256 checksum](https://github.com/00naifaldweesh-netizen/RootCleanup/releases/tag/v1.0.0-beta.1)
+## Install the test APK
 
-**Testing build for Meta Quest.** No physical headset testing yet. Android shows version 1.0.0. This beta uses a temporary test signing key. When switching to a release signed with a new key, uninstall **Root Cleanup** first. That removes this utility’s local app data.
+**Already have the supplied Beta 2?** This test APK has the same package and signing certificate. Install it as an update. Beta 3 is still a test build. Its signing key is temporary. Builds signed with other keys cannot update it in place.
 
-## Install the beta
+**Already have Beta 1?** Uninstall only **Root Cleanup** (`org.questtools.rootcleanup`) from the headset before installing this APK. This build has a different temporary signing key, so an in-place update will fail. Removing the scanner deletes its local app data and does not undo root. Do not remove any other app just to update this one. This beta has no physical headset validation yet.
 
-Download **RootCleanup-beta.apk** and **SHA256SUMS.txt** from the same release. In Windows PowerShell run `Get-FileHash .\RootCleanup-beta.apk -Algorithm SHA256` and compare the value with the checksum. Stop if they differ.
+1. Download **RootCleanup-beta.3.apk**. You can use the same trusted APK installer you used for Beta 1. If using a PC, compare the first command’s output below to the APK entry in **RootCleanup-beta.3-SHA256SUMS.txt**. Stop if they differ.
+2. For USB installation, enable developer mode, get [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools), place the APK beside adb.exe and open PowerShell there. Connect a USB data cable. Approve USB debugging only for your trusted PC.
+3. Check that one headset shows `device` before running the last two commands. You can also launch the app from Unknown Sources where available.
 
-Enable developer mode for the headset and install [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) on your computer. Connect a USB data cable, put on the headset and approve USB debugging for your trusted computer. Run in the folder containing the APK. On Windows PowerShell use .\adb.exe if it is in that folder and absent from PATH.
-
-```sh
-adb devices
-adb install RootCleanup-beta.apk
-adb shell am start -n org.questtools.rootcleanup/.MainActivity
+```powershell
+Get-FileHash .\RootCleanup-beta.3.apk -Algorithm SHA256
+.\adb.exe devices
+.\adb.exe install -r .\RootCleanup-beta.3.apk
+.\adb.exe shell am start -n org.questtools.rootcleanup/.MainActivity
 ```
 
-Wait for the device status to say device before installing. You can also launch from Unknown Sources where available. For a same-key update use `adb install -r RootCleanup-beta.apk`. If you already have the original RootCleanup-test.apk, this beta contains the same code and test signature.
+## If a game still says the headset is rooted
 
-## First run
+1. Start with the ordinary scan. **Request root scan** is optional. An app or file match alone cannot confirm active root. **Could not check** means the answer remains unknown. A normal Android app cannot delete system files without root.
+2. If you used Tiramisu, review both **Tiramisu** and **SukiSU Nova**. If the tool is still installed, switch off **Root on Boot** in Tiramisu or Singularity if enabled. Follow the developer’s removal instructions for your exact tool and headset version before uninstalling managers. If the tools are gone, leave them uninstalled. Do not root again just to check.
+3. Use uninstall only for apps you recognize. The scanner asks first, then requests Android’s uninstall screen or app settings. Uninstalling can erase the selected app’s data. If blocked, look in the app menu under Unknown Sources. For standard Magisk, use its built-in uninstall process if supported by your setup. Avoid generic phone flashing procedures on a Quest.
+4. Fully power off, turn the headset on again and rescan. The app shows time since boot at the time of the scan, including sleep. If you already restarted after removal, there is no need to keep restarting.
+5. If no match appears and a game still blocks you, ask the game developer to review the error. Include the exact error code, game version and build, headset model, what you removed and whether you restarted. If a positive finding persists after restart, seek device-specific support from the tool maintainer or Meta. Never delete a file based only on its name.
 
-1. Review the app and file results. Use **Test root and check again** only if you trust the installed su program. A manager may remember your decision. Prefer a one-time grant and revoke any saved grant afterward.
-2. In Singularity, turn off **Root on Boot** if enabled. Undo changes using instructions for your exact tool and headset version before removing the manager. For standard Magisk, use its built-in uninstaller when supported. Do not apply generic phone flashing instructions to a Quest.
-3. Uninstall the root apps. Each button asks first and opens the system uninstall flow or app settings where available. Verify the name and package before confirming. Uninstall can erase that app's local data. If blocked, try the app menu under Unknown Sources. Removing a manager alone can leave root active.
-4. Power off completely, turn the headset back on, reopen Root Cleanup and scan again. Sleep and a soft restart may leave the same session running.
-5. If a positive result remains, review the specific finding and contact Meta Support. A normal app cannot delete system files without root. Never manually remove a file just because its name matches.
+**A factory reset erases local data.** This includes apps, local files, account information on the headset and unsynced saves. It may leave modified firmware unchanged. An uncertain scan alone is no reason to reset. Ask Meta Support first. If a reset is necessary, verify backups before proceeding. Power off, then hold Power and Volume Down until the boot menu appears. Highlight Factory Reset with the volume buttons and use Power to select. Confirm only if ready to erase the data. See [Meta’s reset guide](https://www.meta.com/help/quest/149134797159340/). The app offers instructions only.
 
-**Factory reset is a last resort. It irreversibly erases local data**, including installed apps, account information on the headset, files and unsynced saves. Verify backups first. It may leave modified boot or system software unchanged. An inconclusive result alone is no reason to reset. If you decide to proceed, power off and hold Power + Volume Down for 10–15 seconds. Navigate with volume and select with Power. Choose Factory Reset and confirm erase only if ready. See [Meta's reset guide](https://www.meta.com/help/quest/149134797159340/).
+## Permissions and logs in Beta 3
 
-## What the results mean
+The app starts with a standard scan. It never asks for root on launch, when returning from an uninstall request, or when saving a log. The ordinary scan checks five declared package IDs and file metadata. Android's app sandbox can limit visibility of protected files.
+
+**Request root scan** asks for confirmation on each run. Use it only with an existing, trusted root manager. Prefer a one-time grant. Revoke any saved grant afterwards. Do not reinstall root tools to use this feature. A manager can record a decision or remember it without showing another prompt.
+
+If approved, the scanner makes one request to the installed su program. It runs a fixed, read-only check that verifies the user ID with Android’s id command. When that command returns UID 0, stat checks the following four paths without opening their contents.
+
+- `/data/adb/ksud`
+- `/data/adb/ksu/bin/ksud`
+- `/data/adb/magisk/su`
+- `/data/adb/magisk/magisk`
+
+The privileged command never accepts typed text, package names or PATH entries. The scanner accepts only the expected output format, with a 64-byte cap and a 15-second wait for the response. For the extra file probes, only a recognized missing-file response means **Not found**. Permission failures, unexpected responses, a timeout and a missing su remain uncertain. If either scan sees a file, the combined report keeps that finding. The log shows both observations when available. A new ordinary scan replaces the displayed results.
+
+**Permissions & log** shows the root result, whether the app can request an uninstall, and the eight most recent scans or uninstall requests in the current session. An uninstall request does not show whether the user confirmed it in Android. Check the subsequent scan. The Android permission `REQUEST_DELETE_PACKAGES` permits an uninstall request. The user and headset still control removal. If permission is unavailable the app offers system app settings. There is no Android permission that turns an ordinary APK into a root manager. The scanner never roots a device or runs privileged writes.
+
+**Save log** asks before writing the visible log to a UTF-8 text file named `RootCleanup-<timestamp>.txt`. Find it under Downloads on Android 10 or newer. If Downloads is unavailable or the device is older, use the Android file picker when available. Choose local storage to keep the file on the headset. If both options are blocked, use the on-screen preview. Review a saved log before sharing it. Anyone with access to the file may see your scan times, durations, permission status, app matches, root results and known paths.
+
+**Clear log** asks before clearing session events. It leaves current scan results and previously saved files in place. Delete exported files yourself in Files if you no longer need them. The session log is lost when Android destroys the activity, including during some window changes. Save first if you need a record after restart.
+
+There is no internet permission, device-wide log access, broad storage permission, analytics or automatic upload. Logs omit device identifiers, raw command output, other apps, and the names of additional paths supplied through PATH. Those extra checks are counted by result.
+
+## Scope and uncertainty
 
 | Check | Found | Not found | Could not check |
 | --- | --- | --- | --- |
-| Exact app ID | Android returned an installed app, including disabled apps | No matching app returned for this profile | Query failed |
-| File path | An entry exists, possibly a dangling link | No entry visible at this path (ENOENT) | Permission denied or other error |
-| Root access now | App UID or successful test UID is 0 | Successful test returned a nonzero UID | Skipped, unavailable, refused, timed out or unexpected response |
+| Exact app ID | Android returns that installed package, including disabled apps | No match returned in this profile | Package query failed |
+| File or link | An entry exists, including a dangling symlink | No entry visible at this path (ENOENT) | Access denied or another error |
+| Root access now | App or successful test returned UID 0 | A successful test returned a nonzero UID | Skipped, missing, denied, timed out or unclear |
 
-The default scan makes no su request. The optional check runs only `su -c '/system/bin/id -u'` and waits up to 15 seconds for the process. The external su program controls its own behavior. Missing su often gives **Could not check**, even on stock devices. The ordinary scan replaces the prior active test result. Results are snapshots. A different app can have different access.
+| Tool | Standard package checked |
+| --- | --- |
+| Tiramisu | `tir.am.isu` |
+| SukiSU Nova | `com.sukisu.nova` |
+| Singularity | `com.lumi.singularity` |
+| Singularity-Magisk | `com.singularity.magisk` |
+| Magisk | `com.topjohnwu.magisk` |
 
-Android manifest queries cover exactly these package IDs.
+Changing a label alone does not change the ID. Magisk and other managers can be renamed or repackaged with different IDs. Review installed apps you recognize. Package names do not authenticate publishers. Other profiles, vendor filters, alternate installations, the Android sandbox and mount namespaces limit visibility. The scanner uses lstat on su and magisk under the directories in src/Result.kt and absolute PATH entries, plus the two ksud paths. It cannot inspect a game’s checks, nor prove root is gone.
 
-- Singularity — `com.lumi.singularity`
-- Singularity-Magisk — `com.singularity.magisk`
-- Magisk — `com.topjohnwu.magisk`
-
-Changing the display label alone does not change the ID. Magisk can be renamed and repackaged under another ID. Review your own installed apps for any alternate manager you recognize. Vendor filtering, other profiles and modified operating systems can also obscure results. Package names do not authenticate publishers.
-
-The scanner uses lstat for su and magisk under the directories in src/Scan.kt and absolute PATH entries. Android sandboxing, mount namespaces, inaccessible directories, alternate names and other root methods limit coverage. No boot image, integrity service, game data or system-wide process inspection. No scan proves the headset is unrooted.
-
-No internet permission, analytics, ads, saved scan history or data uploads. The only requested permission is REQUEST_DELETE_PACKAGES for user-mediated uninstall. The system and your root manager may record their own events.
+A standard scan with no su request often shows **Could not check** for root and for protected paths, even on stock devices. The presence of a manager, permission to use su, and evidence of a particular file are separate observations. An authorized command can still face Android security restrictions.
 
 ## Build from source
 
@@ -71,43 +91,50 @@ The build compiles Kotlin, packages resources with AAPT2, converts classes and K
 
 ## Tests
 
+From the repository root after building, with Python 3 and the same environment variables, run the test script.
+
 ```sh
-"$KOTLIN_HOME/bin/kotlinc" src/Result.kt tests/Results.kt -include-runtime -d build/tests.jar
-java -jar build/tests.jar
-python3 tests/check.py build/RootCleanup-test.apk
+bash tests/run.sh build/RootCleanup-test.apk
 ```
 
-The tests cover UID parsing and packaged manifest/DEX checks. Before publishing, test on real hardware. Check scrolling and controller clicks, compare known installed apps in the current profile, cancel both prompts, verify a permitted uninstall and a blocked one, try denial and one-time access on a trusted test setup, and recheck after a full power cycle. Do not root or erase a device for testing. Initial build has no on-headset validation.
+The JVM suite simulates successful, refused, missing, timed-out and malformed responses without requesting root. It exercises the fixed probe command with simulated id and stat functions and tests path merging, incomplete reports, log redaction, clearing and capacity. The APK test checks the manifest, permission, version, DEX and packaged queries. The build checks signing and alignment.
 
-## Maintainers — publish a signed stable release
+Hardware tests still needed include Quest window sizing, controller clicks, current-profile visibility, all confirmation dialogs, log preview, Downloads and file picker export, cancelled and permitted uninstalls, blocked requests, time since boot, optional root responses and a full power cycle. Do not root or erase a headset to test. Passing these tests does not predict how any particular game will respond.
 
-For a stable release, update the beta instructions and use your own signing key for publication. Store it outside the repository with a secure backup. Keep the same key and increase versionCode and versionName in AndroidManifest.xml for subsequent releases. Generate the key only once. Enter passwords interactively.
+## Sign and publish from Windows using WSL
+
+Use the Linux tools above inside WSL. For a permanent key, create it only once, use a strong password, keep it outside the repository and make an encrypted backup. Reuse that key and increment versionCode and versionName for future builds. This repository contains no signing key.
 
 ```sh
 keytool -genkeypair -keystore "$HOME/rootcleanup.p12" -storetype PKCS12 -alias rootcleanup -keyalg RSA -keysize 3072 -validity 10000
 KEYSTORE="$HOME/rootcleanup.p12" bash build.sh
-python3 tests/check.py build/RootCleanup.apk
-(cd build && sha256sum RootCleanup.apk > SHA256SUMS)
+bash tests/run.sh build/RootCleanup.apk
+cp build/RootCleanup.apk build/RootCleanup-beta.3.apk
+(cd build && sha256sum RootCleanup-beta.3.apk > RootCleanup-beta.3-SHA256SUMS.txt)
 ```
 
-Install and test that APK. Review LICENSE and confirm the copyright name before publishing. With Git and [GitHub CLI](https://cli.github.com/manual/gh_release_create) installed, run the following for a new public repository. Review staged files before committing. Never commit credentials or signing keys.
+For a public release, use a clone of your repository. Copy the project files into it, confirm the license and review the changes. Update the install notes and regenerate checksums for the actual APK you intend to distribute. A locally signed build has a different certificate and hash from the supplied test APK. Test the exact file first. Use [GitHub CLI](https://cli.github.com/manual/gh_release_create) from the repository, adjusting the branch if necessary. Never push keystores, passwords or build directories.
 
 ```sh
 gh auth login
-git init -b main
 git add .gitignore AndroidManifest.xml build.sh src res tests LICENSE README.md Apache-2.0.txt
 git diff --cached --stat
-git commit -m "Root Cleanup 1.0.0"
-gh repo create RootCleanup --public --source=. --remote=origin --push
-git tag -a v1.0.0 -m "Root Cleanup 1.0.0"
-git push origin v1.0.0
-gh release create v1.0.0 build/RootCleanup.apk build/SHA256SUMS --verify-tag --draft --title "Root Cleanup 1.0.0" --notes "Offline Quest root checks and guided removal. See README for limitations and backup warnings."
+git commit -m "Root Cleanup Beta 3"
+git push origin main
+git tag -a v1.0.0-beta.3 -m "Root Cleanup Beta 3"
+git push origin v1.0.0-beta.3
+gh release create v1.0.0-beta.3 build/RootCleanup-beta.3.apk build/RootCleanup-beta.3-SHA256SUMS.txt --verify-tag --draft --prerelease --title "Root Cleanup Beta 3" --notes "Adds optional read-only root checks and a local, exportable scan log. Review the README for signing and scan limits."
 ```
 
-Review the draft and attach headset and OS test details, then choose Publish release on GitHub. For an existing repository skip initialization and creation, commit and push your reviewed changes before tagging.
+Review the draft on GitHub. Include hardware testing status and any signing-key change in the release notes. Keep **Set as a pre-release** selected and choose **Publish release** when ready. GitHub supplies source archives for the tag.
 
 ## References and license
 
+- [Android app sandbox](https://source.android.com/docs/security/app-sandbox), [SELinux restrictions](https://source.android.com/docs/security/features/selinux) and [uninstall request permission](https://developer.android.com/reference/android/Manifest.permission#REQUEST_DELETE_PACKAGES)
+- [Downloads](https://developer.android.com/training/data-storage/shared/media) and [Android file picker](https://developer.android.com/training/data-storage/shared/documents-files)
+
+- [Tiramisu project](https://github.com/justbytee/tiramisu) and [release notes](https://github.com/justbytee/tiramisu/releases). The package ID was checked against the Android manifests of the releases tagged `v.01.3` and `releaselol`.
+- [SukiSU Nova manager package](https://github.com/SukiSU-Nova/SukiSU-Nova/blob/4d2be92086794b33afad813e7e032dab99a97623/manager/app/build.gradle.kts) and [daemon paths](https://github.com/SukiSU-Nova/SukiSU-Nova/blob/4d2be92086794b33afad813e7e032dab99a97623/userspace/ksud/src/defs.rs). Custom builds can change the package.
 - [Singularity README and Quest package IDs](https://github.com/Lumince/singularity/tree/1804a1271ed5d415d863dbe095971b4b969f1ad2) and [Singularity-Magisk releases](https://github.com/Lumince/singularity-Magisk/releases)
 - [Magisk removal](https://topjohnwu.github.io/Magisk/install.html), [file layout](https://topjohnwu.github.io/Magisk/details.html) and [su command](https://topjohnwu.github.io/Magisk/tools.html)
 - [Android package visibility](https://developer.android.com/training/package-visibility/declaring) and [ADB](https://developer.android.com/tools/adb)

@@ -1,9 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.questtools.rootcleanup" android:versionCode="1" android:versionName="1.0.0">
+    package="org.questtools.rootcleanup" android:versionCode="3" android:versionName="1.0.0-beta.3">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
     <queries>
+        <package android:name="tir.am.isu"/>
+        <package android:name="com.sukisu.nova"/>
         <package android:name="com.lumi.singularity"/>
         <package android:name="com.singularity.magisk"/>
         <package android:name="com.topjohnwu.magisk"/>
