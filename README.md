@@ -2,6 +2,26 @@
 
 An offline, 2D Android utility for Meta Quest. It helps you investigate leftover root tools and request app removal. It never changes a game, conceals root, deletes system files or resets your headset. A game may still report root after these checks.
 
+## Beta 1
+
+[Download the beta APK](https://github.com/00naifaldweesh-netizen/RootCleanup/releases/download/v1.0.0-beta.1/RootCleanup-beta.apk) · [Release notes and SHA-256 checksum](https://github.com/00naifaldweesh-netizen/RootCleanup/releases/tag/v1.0.0-beta.1)
+
+**Testing build for Meta Quest.** No physical headset testing yet. Android shows version 1.0.0. This beta uses a temporary test signing key. When switching to a release signed with a new key, uninstall **Root Cleanup** first. That removes this utility’s local app data.
+
+## Install the beta
+
+Download **RootCleanup-beta.apk** and **SHA256SUMS.txt** from the same release. In Windows PowerShell run `Get-FileHash .\RootCleanup-beta.apk -Algorithm SHA256` and compare the value with the checksum. Stop if they differ.
+
+Enable developer mode for the headset and install [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) on your computer. Connect a USB data cable, put on the headset and approve USB debugging for your trusted computer. Run in the folder containing the APK. On Windows PowerShell use .\adb.exe if it is in that folder and absent from PATH.
+
+```sh
+adb devices
+adb install RootCleanup-beta.apk
+adb shell am start -n org.questtools.rootcleanup/.MainActivity
+```
+
+Wait for the device status to say device before installing. You can also launch from Unknown Sources where available. For a same-key update use `adb install -r RootCleanup-beta.apk`. If you already have the original RootCleanup-test.apk, this beta contains the same code and test signature.
+
 ## First run
 
 1. Review the app and file results. Use **Test root and check again** only if you trust the installed su program. A manager may remember your decision. Prefer a one-time grant and revoke any saved grant afterward.
@@ -34,20 +54,6 @@ The scanner uses lstat for su and magisk under the directories in src/Scan.kt an
 
 No internet permission, analytics, ads, saved scan history or data uploads. The only requested permission is REQUEST_DELETE_PACKAGES for user-mediated uninstall. The system and your root manager may record their own events.
 
-## Install from GitHub Releases
-
-Download **RootCleanup.apk** and **SHA256SUMS.txt** from the same release. In Windows PowerShell run `Get-FileHash .\RootCleanup.apk -Algorithm SHA256` and compare the value with the checksum. Stop if they differ.
-
-Enable developer mode for the headset and install [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) on your computer. Connect a USB data cable, put on the headset and approve USB debugging for your trusted computer. Run in the folder containing the APK. On Windows PowerShell use .\adb.exe if it is in that folder and absent from PATH.
-
-```sh
-adb devices
-adb install RootCleanup.apk
-adb shell am start -n org.questtools.rootcleanup/.MainActivity
-```
-
-Wait for the device status to say device before installing. You can also launch from Unknown Sources where available. For a same-key update use `adb install -r RootCleanup.apk`. An earlier local test APK has a different signature. Before switching keys, uninstall **Root Cleanup** from the headset, which removes its local app data. Keep the release key private and stable for future updates.
-
 ## Build from source
 
 Use Linux or WSL with Linux tools. Install a JDK 17 or 21, Bash, zip, [Kotlin CLI 1.9.24](https://github.com/JetBrains/kotlin/releases/tag/v1.9.24) and [Android command-line tools](https://developer.android.com/tools/sdkmanager). Set the paths below to match your folders. Run from the repository root. This small project uses the SDK tools directly without Gradle.
@@ -73,9 +79,9 @@ python3 tests/check.py build/RootCleanup-test.apk
 
 The tests cover UID parsing and packaged manifest/DEX checks. Before publishing, test on real hardware. Check scrolling and controller clicks, compare known installed apps in the current profile, cancel both prompts, verify a permitted uninstall and a blocked one, try denial and one-time access on a trusted test setup, and recheck after a full power cycle. Do not root or erase a device for testing. Initial build has no on-headset validation.
 
-## Publish a signed GitHub release
+## Maintainers — publish a signed stable release
 
-Use your own signing key for publication. Store it outside the repository with a secure backup. Keep the same key and increase versionCode and versionName in AndroidManifest.xml for subsequent releases. Generate the key only once. Enter passwords interactively.
+For a stable release, update the beta instructions and use your own signing key for publication. Store it outside the repository with a secure backup. Keep the same key and increase versionCode and versionName in AndroidManifest.xml for subsequent releases. Generate the key only once. Enter passwords interactively.
 
 ```sh
 keytool -genkeypair -keystore "$HOME/rootcleanup.p12" -storetype PKCS12 -alias rootcleanup -keyalg RSA -keysize 3072 -validity 10000
