@@ -4,11 +4,112 @@ enum class Result(val label: String) {
     YES("Found"), NO("Not found"), UNKNOWN("Could not check")
 }
 
+data class Finding(
+    val name: String,
+    val detail: String,
+    val result: Result,
+    val advice: String = ""
+)
+
+data class ScanReport(
+    val root: Finding,
+    val packages: List<Finding>,
+    val ordinaryFiles: List<Finding>,
+    val requested: Boolean = false,
+    val elevated: Map<String, Finding> = emptyMap()
+) {
+    // Different views of the same path are possible. Keep any positive observation.
+    // A failed second check cannot turn an unknown into an absence.
+    val files = ordinaryFiles.map { ordinary ->
+        val extra = elevated[ordinary.detail]
+        when {
+            extra == null || ordinary.result == Result.YES -> ordinary
+            extra.result == Result.YES || ordinary.result == Result.UNKNOWN -> extra
+            extra.result == Result.UNKNOWN -> extra
+            else -> ordinary
+        }
+    }
+    private val all = listOf(root) + packages + files
+    val found = all.count { it.result == Result.YES }
+    val uncertain = all.count { it.result == Result.UNKNOWN }
+    val headline = when {
+        root.result == Result.YES -> "Root access confirmed for this app"
+        found > 0 -> "Review the matches below"
+        uncertain > 0 -> "Scan incomplete"
+        else -> "No match in these checks"
+    }
+    val summary = when {
+        root.result == Result.YES -> "Review the removal steps before uninstalling any tools."
+        found > 0 -> "A matching app or file alone cannot confirm active root."
+        uncertain > 0 -> "An unanswered check does not mean root was found. This scan cannot rule it out."
+        else -> "Only this profile and visible paths were checked. Other apps may see different results."
+    }
+}
+
+// Keep exact package names in sync with AndroidManifest.xml. See tests/check.py.
+val apps = linkedMapOf(
+    "tir.am.isu" to "Tiramisu",
+    "com.sukisu.nova" to "SukiSU Nova",
+    "com.lumi.singularity" to "Singularity",
+    "com.singularity.magisk" to "Singularity-Magisk",
+    "com.topjohnwu.magisk" to "Magisk"
+)
+
+fun packageFinding(id: String, result: Result): Finding {
+    val name = apps.getValue(id)
+    val advice = when (id) {
+        "tir.am.isu" -> "Turn off Root on Boot in Tiramisu. Undo changes using the instructions for your version before removing Tiramisu and its manager. Fully power off and start again."
+        "com.sukisu.nova" -> "If you used Tiramisu, turn off Root on Boot there first. Follow your tool’s removal instructions before uninstalling SukiSU Nova. Removing a manager alone may leave changes behind."
+        "com.lumi.singularity" -> "Turn off Root on Boot in Singularity. Undo tweaks using its instructions before uninstalling."
+        "com.singularity.magisk" -> "Turn off Root on Boot in Singularity first. Follow the fork’s removal instructions, then remove this manager."
+        "com.topjohnwu.magisk" -> "Use Magisk’s built-in uninstaller if your setup supports it. Just deleting the app can leave root installed."
+        else -> error("Missing removal guidance")
+    }
+    return Finding(name, id, result, when (result) {
+        Result.YES -> advice
+        Result.UNKNOWN -> "Android could not answer the app check. Review this profile’s installed apps."
+        Result.NO -> ""
+    })
+}
+
+fun markerPaths(path: String?): List<String> {
+    val dirs = linkedSetOf("/system/bin", "/system/xbin", "/sbin", "/debug_ramdisk",
+        "/vendor/bin", "/system_ext/bin", "/data/local/bin", "/data/local/xbin", "/data/adb/magisk")
+    path.orEmpty().split(':').filter { it.startsWith("/") }.forEach { dirs.add(it.trimEnd('/')) }
+    val entries = mutableListOf("/data/adb/ksud", "/data/adb/ksu/bin/ksud")
+    for (tool in listOf("su", "magisk")) for (dir in dirs) entries.add("$dir/$tool")
+    return entries.distinct()
+}
+
+fun fileFinding(path: String, result: Result, reason: String = ""): Finding {
+    val tool = path.substringAfterLast('/')
+    val explanation = when (result) {
+        Result.UNKNOWN -> reason.ifBlank { "Android could not inspect this path. The file may or may not exist." }
+        Result.NO -> ""
+        Result.YES -> {
+            val which = if (tool == "ksud") "the KernelSU or SukiSU tool you used" else "your original root tool"
+            "Follow the removal guide for $which, then fully power off and restart. If this entry remains, ask for help. Never delete a system file by name."
+        }
+    }
+    return Finding("$tool file or link", path, result, explanation)
+}
+
 fun uidResult(exit: Int, output: String): Result {
-    val id = output.trim().toUIntOrNull()
-    return when {
-        exit != 0 || id == null -> Result.UNKNOWN
-        id == 0u -> Result.YES
+    val s = output.trim()
+    if (exit != 0 || s.isEmpty() || s.any { it !in '0'..'9' }) return Result.UNKNOWN
+    return when (s.toUIntOrNull()) {
+        null -> Result.UNKNOWN
+        0u -> Result.YES
         else -> Result.NO
     }
+}
+
+fun rootUnknown(why: String) = Finding("Root access now", why, Result.UNKNOWN)
+
+fun rootResponse(exit: Int, output: String): Finding = when (uidResult(exit, output)) {
+    Result.YES -> Finding("Root access now", "This app or its test ran as root (UID 0).", Result.YES,
+        "Revoke any grant for Root Cleanup in the manager. Disable Root on Boot, follow the removal steps and fully restart.")
+    Result.NO -> Finding("Root access now", "The test returned a non-root user ID. Other apps may still have root.", Result.NO)
+    Result.UNKNOWN -> rootUnknown(if (exit != 0) "The su request failed or was denied. Root access is unconfirmed."
+        else "The su reply was not a single user ID. Root access is unconfirmed.")
 }
