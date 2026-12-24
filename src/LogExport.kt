@@ -12,7 +12,7 @@ import java.util.Locale
 
 fun logFileName(): String {
     val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS", Locale.US))
-    return "RootCleanup-$stamp.txt"
+    return "NBD-RootCleanup-$stamp.txt"
 }
 
 fun writeLog(resolver: ContentResolver, uri: Uri, contents: String) {

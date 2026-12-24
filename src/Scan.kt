@@ -39,7 +39,7 @@ fun scan(pm: PackageManager, request: Boolean): ScanReport {
     val packages = apps.keys.map { packageFinding(it, installed(pm, it)) }
     val paths = markerPaths(System.getenv("PATH")).map { inspectFile(it) }
     val check = when {
-        Os.getuid() == 0 -> RootCheck(rootResponse(0, "0"))
+        android.os.Process.myUid() == 0 -> RootCheck(rootResponse(0, "0"))
         request -> testSu()
         else -> RootCheck(rootUnknown("No root request was made. Use a trusted existing manager for a root scan. Do not root again to check."))
     }

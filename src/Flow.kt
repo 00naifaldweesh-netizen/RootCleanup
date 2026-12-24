@@ -2,20 +2,100 @@ package org.questtools.rootcleanup
 
 // Changing the terms requires incrementing this revision so an old choice never
 // silently accepts new terms. Acceptance and a root prompt are separate actions.
-const val TERMS_REVISION = 2
+const val TERMS_REVISION = 3
 fun hasAgreement(revision: Int) = revision == TERMS_REVISION
 fun canGuide(agreed: Boolean, r: ScanReport) =
     agreed && r.requested && r.root.result == Result.YES
 
 val terms = listOf(
-    "Your headset" to "Use this beta only on a headset you own or have permission to manage. Back up your files and saves first.",
-    "Deep scan" to "Only start this if you agree to review installed apps in this profile, including system apps, and search system folders for root tools. Names can match by accident. Check each result before acting.",
-    "Shared storage" to "Optional All files access allows broad reading and writing in shared storage. A separate choice lets the scan check file names and APK identities. Removing a downloaded APK permanently deletes that file. Turn off access in Android settings afterwards.",
-    "Root access" to "The root guide and protected checks need existing root. A separate prompt lets you request it. Only trust a manager you recognize. It may remember your choice. Revoke access after use. This app cannot root the headset.",
-    "What can change" to "Scans read app names, user ID and file details. You decide whether to open a manager, request an uninstall, delete one installer or restart. Uninstalls can erase app data. Restarting can lose unsaved work. This app never deletes system files.",
-    "Privacy" to "Everything runs offline. This app remembers the terms revision locally. You can save one private scan for comparison and export a log yourself. The inventory and shared file names stay out of saved scans and logs. No analytics, accounts or uploads.",
-    "Beta limits" to "Results can be incomplete or wrong. This app cannot guarantee full removal or game access. It never masks root or changes games. The software is provided as is, without warranty. The MIT license still applies."
+    "Your choice" to "Only scan a headset you own or may manage. Back up first. Scans read visible apps and system folders. Results can be wrong.",
+    "Optional access" to "All files access allows broad reading and writing of shared files. Existing root can unlock protected checks. Only trust a manager you know. Revoke both grants after use.",
+    "Before removing anything" to "You choose each change. Deleting an installer is permanent. Uninstalling can erase app data. Restarting can lose unsaved work. This app never deletes system files or installs root.",
+    "Offline beta" to "No uploads or tracking. Agreement is saved locally. You can save a comparison and export logs. Neither includes your full app list or downloaded file names.",
+    "Limits" to "No guarantee of full removal or game access. The app never hides root or changes games. Provided as is without warranty under the MIT license."
 )
+
+// Keep four independent sets of evidence. A download never enters the installed
+// list, and a name hit in a folder never changes the result of the UID check.
+enum class Next { GUIDE, APPS, PATHS, CLUES, DOWNLOADS, COMPARE, HELP }
+
+class Overview(val scan: ScanReport, hasSaved: Boolean) {
+    private val deep = scan.deep
+    private val inventory = deep?.inventory
+    val known = (scan.packages.filter { it.result == Result.YES }.map { it.detail } +
+        inventory?.entries.orEmpty().map { it.id }).filter { it in apps }.distinct()
+    val possible = inventory?.review.orEmpty().filter { it.id !in apps }
+    val appUnknown = inventory?.partial == true || scan.packages.any { it.result == Result.UNKNOWN }
+    val paths = (scan.files.filter { it.result == Result.YES }.map { it.detail } +
+        deep?.areas.orEmpty().flatMap { it.hits }).distinct()
+    val pathUnknown = scan.files.count { it.result == Result.UNKNOWN }
+    val incompleteFolders = deep?.blocked ?: 0
+    val storage = deep?.shared
+    val downloads = storage?.files.orEmpty()
+    val ids = downloads.filter { it.id in apps }.groupBy { it.id!! }
+    val next = when {
+        canGuide(true, scan) -> Next.GUIDE
+        known.isNotEmpty() -> Next.APPS
+        paths.isNotEmpty() -> Next.PATHS
+        possible.isNotEmpty() -> Next.CLUES
+        downloads.isNotEmpty() -> Next.DOWNLOADS
+        hasSaved -> Next.COMPARE
+        else -> Next.HELP
+    }
+    val title = when {
+        scan.root.result == Result.YES -> "Root access confirmed"
+        known.isNotEmpty() -> "Known root tool found"
+        paths.isNotEmpty() -> "System file match"
+        possible.isNotEmpty() -> "Check possible matches"
+        ids.isNotEmpty() -> "Installer files found"
+        downloads.isNotEmpty() -> "Shared files matched"
+        scan.uncertain > 0 || appUnknown || incompleteFolders > 0 || storage?.partial == true -> "Some checks are unknown"
+        else -> "No matches in this scan"
+    }
+    val note = when (next) {
+        Next.GUIDE -> "This app had root during the scan. Start by turning off Root on Boot."
+        Next.APPS -> "Turn off Root on Boot before removing an app. An installed app alone cannot confirm active root."
+        Next.PATHS -> "These paths can remain after uninstalling. Follow the tool’s removal steps and fully restart."
+        Next.CLUES -> "A similar name or a permission is only a clue. Keep apps you don’t recognize."
+        Next.DOWNLOADS -> if (ids.isEmpty()) "A file name alone cannot confirm root. Review these files before acting."
+            else "An APK is an installer. Deleting it won’t uninstall an app or turn off root."
+        Next.COMPARE -> "Compare the fixed checks with your saved scan. Missing access leaves results unknown."
+        Next.HELP -> "If you removed the tools, fully restart and scan again. Already restarted? Leave root uninstalled."
+    }
+    val rootNote = when {
+        scan.root.result == Result.YES -> "Confirmed for this app during the scan"
+        !scan.requested -> "Root test was off. Leave it off if you removed root."
+        else -> scan.root.detail
+    }
+    val appNote = when {
+        known.isNotEmpty() -> known.joinToString(", ") { apps.getValue(it) }
+        possible.isNotEmpty() -> "Possible matches  ·  ${possible.size}"
+        appUnknown -> "Android limited the app list or an app check"
+        inventory == null || inventory.entries.isEmpty() -> "Checked ${scan.packages.size} known app IDs"
+        else -> "${inventory.entries.size} apps listed in this profile"
+    }
+    val fileNote = buildList {
+        if (paths.isNotEmpty()) add("${paths.size} matching " + if (paths.size == 1) "path" else "paths")
+        if (pathUnknown > 0) add(if (pathUnknown == 1) "1 path unchecked" else "$pathUnknown paths unchecked")
+        if (incompleteFolders > 0) add(if (incompleteFolders == 1) "1 incomplete folder" else "$incompleteFolders incomplete folders")
+    }.joinToString("  ·  ").ifEmpty { "No matches in the paths checked" }
+    val storageNote = when {
+        storage == null -> "Off for this scan"
+        downloads.isEmpty() && storage.partial -> "Some files were inaccessible or skipped"
+        downloads.isEmpty() -> "No matches in ${storage.inspected} entries"
+        else -> (ids.map { (id, rows) -> "${apps.getValue(id)} × ${rows.size}" } +
+            listOfNotNull(downloads.count { it.id !in apps }.takeIf { it > 0 }?.let { "Other matches × $it" })).joinToString(", ")
+    }
+    val appStatus = status(known.size, appUnknown)
+    val fileStatus = status(paths.size, pathUnknown + incompleteFolders > 0)
+    val storageStatus = status(downloads.size, storage?.partial != false)
+    private fun status(count: Int, unknown: Boolean) = when {
+        count > 0 -> Result.YES
+        unknown -> Result.UNKNOWN
+        else -> Result.NO
+    }
+}
+
 
 enum class Restart(val label: String) {
     LATER("Restart detected"), SAME("Same boot"), UNKNOWN("Could not verify restart")

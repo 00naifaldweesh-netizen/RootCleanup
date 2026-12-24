@@ -18,13 +18,13 @@ class MainActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var scroll: ScrollView
     private lateinit var body: LinearLayout
-    private val mint = "#69ECD2"
+    private val mint = "#68F2D4"
     private val white = "#F4F8FF"
-    private val muted = "#C0D2E6"
+    private val muted = "#BED0E5"
     private val amber = "#FFD490"
     private val blue = "#A9D2FF"
     private val warning = "#FFB49E"
-    private val ink = "#081421"
+    private val ink = "#0B1425"
     private val prefs by lazy { getSharedPreferences("beta", MODE_PRIVATE) }
     private val accepted get() = hasAgreement(prefs.getInt("terms", 0))
     private val saved get() = Snapshot.read(prefs.getString("before", null))
@@ -78,16 +78,18 @@ class MainActivity : Activity() {
     }
 
     private fun LinearLayout.action(s: String, tint: String = mint, run: () -> Unit): Button {
+        val secondary = tint == blue
         val b = Button(context).apply {
             text = s
             textSize = 18f
             isAllCaps = false
             minHeight = dp(60)
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            setTextColor(color(ink))
+            setTextColor(color(if (secondary) "#CBE2FF" else ink))
+            setTypeface(null, android.graphics.Typeface.BOLD)
             val shape = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
-                setColor(color(tint))
+                setColor(color(if (secondary) "#233C57" else tint))
             }
             backgroundTintList = null
             background = android.graphics.drawable.RippleDrawable(
@@ -99,13 +101,13 @@ class MainActivity : Activity() {
         return b
     }
 
-    private fun card(accent: String = "#29435A", content: LinearLayout.() -> Unit) {
+    private fun card(accent: String = "#2C4662", content: LinearLayout.() -> Unit) {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(16))
             background = GradientDrawable().apply {
                 cornerRadius = dp(19).toFloat()
-                setColor(color("#122638"))
+                setColor(color("#14263B"))
                 setStroke(dp(1), color(accent))
             }
             content()
@@ -121,11 +123,16 @@ class MainActivity : Activity() {
             addView(ImageView(context).apply {
                 setImageResource(applicationInfo.icon)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, dp(42), dp(42))
-            line("   ROOT CLEANUP    /    BETA 5", 15, mint)
+            }, dp(34), dp(34))
+            line("  NBD ROOT CLEANUP", 15, mint)
+            (getChildAt(1) as TextView).apply {
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            }
+            line(" 2.0  /  BETA 6 ", 14, blue)
         }
         body.addView(band)
-        body.line(title, 29, white)
+        body.line(title, 27, white)
         scroll.post { scroll.scrollTo(0, 0) }
     }
 
@@ -151,12 +158,12 @@ class MainActivity : Activity() {
         val reviewing = accepted
         header("terms", "Beta Terms of Service")
         body.line("Version $TERMS_REVISION    •    Offline    •    Meta Quest", 15, blue)
-        if (!reviewing) body.line("Read these terms before using Root Cleanup. No scan starts here.")
+        if (!reviewing) body.line("Read these terms before using NBD Root Cleanup Beta. No scan starts here.")
         card {
             for ((section, copy) in terms) { line(section, 20, white); line(copy) }
         }
         if (reviewing) {
-            body.action("Done") { home() }
+            body.action("Done") { more() }
             body.action("Withdraw agreement…", warning) {
                 confirm("Withdraw and exit?", "Erase your saved comparison, local agreement and this session log. Exported files and any root manager permission remain. Revoke grants separately in your manager.", "Withdraw") {
                     prefs.edit().clear().apply()
@@ -190,81 +197,95 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun home() {
-        if (!accepted) return agreement()
-        header("home", "Root Cleanup")
-        card(mint) {
-            line("Deep scan", 23, white)
-            line("Review installed apps and search system folders. Shared storage and existing root are optional.")
-            action("Choose scan options…") { deepOptions() }
-        }
-        val before = saved
-        if (before != null) {
-            val state = restartSince(before.boot, bootCount())
-            card(if (state == Restart.LATER) mint else amber) {
-                line(state.label, 21, white)
-                line("Your saved scan is ready. Check again without granting root or installing anything.")
-                action("Scan and compare") { refresh(false) }
+    // Compact section rows keep the entire surface tappable, including the status.
+    private fun route(title: String, detail: String = "", status: Result? = null, open: () -> Unit) {
+        val tile = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            contentDescription = listOfNotNull(title, status?.label, detail).joinToString(". ")
+            filterTouchesWhenObscured = true
+            minimumHeight = dp(59)
+            setPadding(dp(14), dp(8), dp(13), dp(8))
+            background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(color("#424AAAFF")),
+                GradientDrawable().apply {
+                    setColor(color("#16283E"))
+                    cornerRadius = dp(16).toFloat()
+                }, null)
+            val copy = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                val label = if (status == null) title else "$title   ·   ${status.label}"
+                line(label, 17, if (status == null) white else statusColor(status))
+                (getChildAt(0) as TextView).setTypeface(null, android.graphics.Typeface.BOLD)
+                if (detail.isNotBlank()) line(detail, 15)
             }
-        } else if (prefs.contains("before")) {
-            body.line("Could not read the saved scan. You can replace it after a new scan.", 17, amber)
+            addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+            line("  ›", 25, blue)
+            setOnClickListener { if (accepted && !busy && isAttachedToWindow) open() }
         }
-        card(if (before == null) mint else blue) {
-            line("GUIDED CLEANUP    /    ROOT REQUIRED", 14, mint)
-            line("Check root access", 23, white)
-            line("Use an existing root manager to inspect protected paths and start guided removal. This app cannot root your headset.")
-            action("Request root scan…") { askRoot() }
-        }
-        if (before == null) card {
-            line("Already removed root?", 21, white)
-            line("Leave root tools uninstalled. Check visible apps and files. Some results may stay unknown.")
-            action("Scan without root", blue) { refresh(false) }
-        }
-        report?.let { r ->
-            body.action(if (guideStarted) "Resume guided cleanup" else "Last scan results", blue) {
-                if (guideStarted) guide() else render(r)
-            }
-            body.action("Permissions & log", blue) { showLog(r) }
-        }
-        body.action("Removal & reset help", blue) { help() }
-        body.action("Review beta terms", blue) { agreement() }
+        body.addView(tile, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
     }
 
-    private fun deepOptions() {
-        if (!accepted) return
-        header("options", "Deep scan")
-        card(mint) {
-            line("Apps & system folders", 21, white)
-            line("Review every app Android shows in this profile, including sideloaded, disabled and system apps. Check known paths and search ${areas.size} folders for root-tool names.")
-            line(if (broadVisibility()) "App visibility granted by Android" else "App visibility limited by Android", 16, if (broadVisibility()) mint else amber)
-            line("Names can be misleading. Renamed Magisk apps can be missed. No scan can see everything.")
-        }
+    private fun home() {
+        if (!accepted) return agreement()
+        val before = saved
+        header("home", if (before == null) "Check your headset" else "Check again")
         card {
-            line("Shared storage    •    Optional", 20, white)
-            line("Search file names and app installers, including Downloads. Android’s All files access allows broad reading and writing in shared storage. It cannot unlock protected system files.")
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                line(if (storageGranted()) "All files access is on" else "All files access is off or unavailable", 17, blue)
-                action(if (storageGranted()) "Manage files access…" else "Allow files access…", blue) {
-                    confirm("Open Android settings?", "Control All files access for Root Cleanup. Grant only if you want to check shared storage. Return here to choose what to scan. You can turn it off here after use.", "Open") {
-                        storageSettings()
-                    }
-                }
-            } else line("Shared scanning needs Android 11 or later.", 16, amber)
+            if (before != null) line(restartSince(before.boot, bootCount()).label, 20, blue)
+            line("Check visible apps in this profile and search ${areas.size} system folders. Nothing is changed.", 18, white)
+            line("No root or shared storage access requested.", 16)
+            action(if (before == null) "Scan headset" else "Scan and compare") { refresh(false) }
         }
-        val storage = option("Include shared storage", storageGranted())
-        val root = option("Use existing root for protected files", true)
-        body.line("Leave root off if you already removed it. Never reinstall it to check. With root on, a trusted manager can ask for access or reuse a saved grant.", 16)
-        body.action("Review and scan…") {
-            val useFiles = storage.isChecked
-            val useRoot = root.isChecked
-            val scope = if (useFiles) "Also check shared file names and APK identities." else "Skip shared storage."
-            val power = if (useRoot) "Request existing root for system checks. Prefer one-time access." else "Do not request root. Protected folders may be blocked."
-            confirm("Allow this scan?", "Read this profile’s app names, IDs and permission declarations. Search system folders for root-tool names. $scope\n\n$power\n\nThe scan runs offline. Nothing will be removed.", if (useRoot) "Request root" else "Scan") {
-                refresh(useRoot, deep = true, shared = useFiles)
-            }
-        }
+        if (before == null && prefs.contains("before")) body.line("Could not read the saved scan. You can replace it after a new scan.", 16, amber)
+        report?.let { r -> route("Last scan results") { render(r) } }
+        route("Scan options", "Include shared files or use existing root") { deepOptions() }
+        route("Help & beta terms") { more() }
+        body.line("Already removed root? Leave it uninstalled. A scan can miss renamed Magisk apps.", 16)
+    }
+
+    private fun more() {
+        header("more", "Help & beta terms")
+        route("Removal & reset help") { help() }
+        route("Review beta terms") { agreement() }
+        report?.let { r -> route("Permissions & log") { showLog(r) } }
         body.action("Home", blue) { home() }
     }
+
+    private fun deepOptions(fromSettings: Boolean = false) {
+        if (!accepted) return
+        header("options", "Scan options")
+        body.line("Apps and system folders are always checked. Add only what you need.", 17, white)
+        val canRead = storageGranted()
+        val storage = option("Check shared files & APKs", canRead)
+        if (canRead) {
+            body.line("Checks file names and APK IDs, including Downloads. All files access is on.", 16)
+        } else {
+            body.line(if (fromSettings) "Access is still off. You can continue without it." else "Optional. Android requires All files access.", 16)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            body.action(if (canRead) "Manage files access…" else "Allow files access…", blue) {
+                confirm("Open Android settings?", "All files access allows broad reading and writing of shared files. It cannot unlock protected system files. Turn it off after use.\n\nReturn here and select Check shared files & APKs to include them.", "Open") {
+                    storageSettings()
+                }
+            }
+        } else body.line("Shared scanning requires Android 11 or newer.", 16, amber)
+        val root = option("Use existing root", true)
+        body.line("Only if a trusted manager is still installed. Never reinstall root for this test.", 16)
+        val run = body.action("Scan headset") {
+            val useFiles = storage.isChecked
+            val useRoot = root.isChecked
+            val scope = if (useFiles) "Include shared file names and APK IDs." else "Skip shared files."
+            val power = if (useRoot) "Ask your existing manager to check root and protected files. It may reuse a saved grant. Prefer one-time access." else "No root request. Protected files may be inaccessible."
+            confirm(if (useRoot) "Request existing root?" else "Start scan?", "Check visible apps and system folders. $scope\n\n$power\n\nNothing will be removed.", if (useRoot) "Request root" else "Scan") {
+                refresh(useRoot, shared = useFiles)
+            }
+        }
+        root.setOnCheckedChangeListener { _, on -> run.text = if (on) "Review root request…" else "Scan headset" }
+        body.action(if (report == null) "Home" else "Back to results", blue) { backToReport() }
+    }
+
 
     private fun option(label: String, available: Boolean): CheckBox {
         val check = CheckBox(this).apply {
@@ -295,65 +316,38 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun deepSummary(r: ScanReport, d: DeepReport) {
-        val inv = d.inventory
-        val known = inv.review.count { it.id in apps }
-        val sys = inv.entries.count { it.system }
-        card(mint) {
-            line("Installed apps", 21, white)
-            line("${inv.entries.size} listed   •   $sys system", 17, blue)
-            line("$known known IDs found    •    ${inv.review.size - known} possible matches")
-            if (inv.partial) line("Could not check the whole app list. Some names or apps may be missing.", 17, amber)
-            line("A renamed app can escape name checks. Review the list if you recognize other tools.")
-            action("Review apps (${inv.review.size})") { listApps(r) }
-            action("Browse all apps", blue) { listApps(r, 3) }
-        }
-        card {
-            line("System folders", 21, white)
-            line(if (d.usedRoot) "Checked with root" else "Checked without root", 17, blue)
-            line("${d.names} matching paths    •    ${d.blocked} incomplete folders")
-            action("Review folders", blue) { folders(r) }
-        }
-        card {
-            line("Shared storage", 21, white)
-            if (d.shared == null) line("Skipped. You can include it in a new deep scan.")
-            else {
-                line("${d.shared.files.size} matches    •    ${d.shared.inspected} entries checked")
-                if (d.shared.partial) line("Could not check everything. Review coverage below.", 16, amber)
-                action("Review shared files", blue) { sharedFiles(r) }
-            }
-            action("Scan options & permissions", blue) { deepOptions() }
-        }
-    }
 
     private fun listApps(r: ScanReport, group: Int = 0, query: String = "", start: Int = 0) {
         val inv = r.deep?.inventory ?: return render(r)
-        val rows = inv.select(group, query)
-        val labels = listOf("To review", "User apps", "System apps", "All apps")
+        val rows = inv.select(group, query).filter { group != 0 || it.id !in apps }
+        val labels = listOf("Possible matches", "User apps", "System apps", "All apps")
         header("apps", labels[group])
         body.line("Current profile    •    ${rows.size} shown", 16, blue)
         body.action("Back to results", blue) { render(r) }
-        val input = EditText(this).apply {
-            hint = "App or package name"
-            setText(query)
-            isSingleLine = true
-            isSaveEnabled = false
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-            minHeight = dp(56)
-            setTextColor(color(white))
-            setHintTextColor(color(muted))
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        }
-        body.addView(input, -1, -2)
-        body.action("Search all apps") { listApps(r, 3, input.text.toString().trim().take(128)) }
-        body.action("Change list…", blue) {
-            AlertDialog.Builder(this).setTitle("Show apps").setItems(labels.toTypedArray()) { _, choice ->
-                listApps(r, choice)
-            }.setNegativeButton("Cancel", null).show()
-        }
+        if (group != 0) {
+            val input = EditText(this).apply {
+                hint = "App or package name"
+                setText(query)
+                isSingleLine = true
+                isSaveEnabled = false
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                minHeight = dp(56)
+                setTextColor(color(white))
+                setHintTextColor(color(muted))
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            }
+            body.addView(input, -1, -2)
+            body.action("Search all apps") { listApps(r, 3, input.text.toString().trim().take(128)) }
+            body.action("Change list…", blue) {
+                AlertDialog.Builder(this).setTitle("Show apps").setItems(labels.toTypedArray()) { _, choice ->
+                    listApps(r, choice)
+                }.setNegativeButton("Cancel", null).show()
+            }
+        } else route("Browse all apps") { listApps(r, 3) }
+        body.line("Renamed Magisk apps may be missed.", 16, amber)
         if (inv.partial) body.line("Could not check every app.", 17, amber)
         if (rows.isEmpty()) body.line("No matches in this list. You can search all listed apps or change the list.")
-        if (group == 0) body.line("A similar name or permission does not prove root. Check the package ID.")
+        if (group == 0) body.line("A name or permission alone cannot confirm root. This list is read-only.")
         rows.drop(start).take(8).forEach { row ->
             card {
                 line(row.label, 20, white)
@@ -361,8 +355,10 @@ class MainActivity : Activity() {
                 line((if (row.system) "System or protected" else "User app") + if (row.disabled) "    •    Disabled" else "", 16)
                 row.reason?.let { line(it, 17, if (row.id in apps) warning else amber) }
                 if (row.id in apps) line(packageFinding(row.id, Result.YES).advice)
-                if (row.removable(packageName)) {
-                    action(if (canRequestRemoval()) "Uninstall app…" else "Review in settings…", warning) {
+                if (row.removable(packageName) && group == 0) {
+                    line("This could be an ordinary app. If you know it is a root tool, use Browse all apps and search its ID.", 16, amber)
+                } else if (row.removable(packageName)) {
+                    action(if (row.id !in apps) "Review removal…" else if (canRequestRemoval()) "Uninstall app…" else "Review in settings…", if (row.id in apps) warning else blue) {
                         confirmApp(r, row)
                     }
                 } else line("Read-only. Do not remove system components.", 16, amber)
@@ -401,18 +397,21 @@ class MainActivity : Activity() {
     }
 
     private fun folders(r: ScanReport, start: Int = 0) {
-        val d = r.deep ?: return render(r)
+        val d = r.deep ?: return details(r)
         header("folders", "System folders")
         body.action("Back to results", blue) { render(r) }
-        body.line("Search by name only. Missing folders, blocked reads and interrupted scans are marked incomplete. Links are not followed. Other mounts and profiles can be missed.")
-        body.line("A normal app cannot delete system files without root. Even with root, deleting by name can prevent startup. These results are read-only.", 17, amber)
-        val hits = d.areas.flatMap { it.hits }
+        val o = Overview(r, false)
+        val hits = o.paths
+        body.line(o.fileNote, 17, white)
+        body.line("A normal app cannot delete system files without root. These results are read-only even with root.", 16, amber)
+        if (o.pathUnknown > 0 || o.incompleteFolders > 0) body.line("Could not check everything. Access may be blocked, a folder missing or the search interrupted.", 16)
         hits.drop(start).take(8).forEach { path -> card {
             line("Found", 19, warning)
             line(path, 17, white)
             line(pathGuide(path))
         } }
         paginate(start, hits.size) { folders(r, it) }
+        route("View all checks", "See each fixed path, including blocked checks") { details(r) }
         card {
             line("Folder coverage", 21, white)
             d.areas.forEach {
@@ -431,19 +430,24 @@ class MainActivity : Activity() {
         val s = r.deep?.shared ?: return render(r)
         header("shared", "Shared files")
         body.action("Back to results", blue) { render(r) }
-        body.line("Primary shared storage only. Skips app-private data, Android/data, Android/obb and links. A downloaded installer cannot prove root.")
+        body.line("Deleting an installer won’t uninstall an app or turn off root.", 17, white)
+        val groups = Overview(r, false).ids
+        groups.forEach { (id, rows) ->
+            body.line("${apps.getValue(id)}   ·   ${rows.size} " + if (rows.size == 1) "installer" else "installers", 17, blue)
+        }
         if (s.partial) body.line("Could not check everything. Access may be blocked, an APK unreadable or a size or time limit reached.", 17, amber)
         if (s.files.isEmpty()) body.line("No matches in the files checked.")
-        s.files.drop(start).take(8).forEach { row -> card {
-            line(if (row.id in apps) "Known installer ID" else "Possible name match", 20, white)
+        s.files.sortedBy { it.id ?: "~" }.drop(start).take(8).forEach { row -> card {
+            line(if (row.id in apps) apps.getValue(row.id!!) else "Possible name match", 20, white)
             line(readable(row.relative), 17, blue)
             row.id?.let { line(readable(it), 16) }
             if (row.deletable) {
-                line("Deleting the APK leaves installed apps and root unchanged.")
+                line(android.text.format.Formatter.formatFileSize(this@MainActivity, row.size), 16)
                 action("Delete installer…", warning) { askDelete(r, row) }
             } else line("Review in Files. A name alone cannot identify a root tool. Keep anything you do not recognize.")
         } }
         paginate(start, s.files.size) { sharedFiles(r, it) }
+        body.line("Primary shared storage only. Skips private app data, Android/data, Android/obb and links.", 16)
         body.action("Scan options & permissions", blue) { deepOptions() }
         body.action("Back to results") { render(r) }
     }
@@ -464,7 +468,7 @@ class MainActivity : Activity() {
                         val shared = r.deep.shared
                         val updated = r.copy(deep = r.deep.copy(shared = shared.copy(files = shared.files - row)))
                         report = updated
-                        sharedFiles(updated)
+                        if (updated.deep!!.shared!!.files.isEmpty()) render(updated) else sharedFiles(updated)
                         info("Installer deleted", "Only the selected download was removed. Installed apps and root access are unchanged.")
                     } else {
                         sharedFiles(r)
@@ -475,30 +479,23 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun askRoot() {
-        confirm("Request existing root?", "Only continue if you already have a trusted root manager. Prefer one-time access. A saved grant may be used without another prompt.\n\nThe scan checks the user ID and four protected paths. It cannot install root or change files. Restart and uninstall actions require separate confirmation.\n\nIf you removed root, cancel and use the limited scan.", "Request") {
-            refresh(true)
-        }
-    }
 
-    private fun refresh(request: Boolean, resumeGuide: Boolean = false, deep: Boolean = false, shared: Boolean = false) {
+    private fun refresh(request: Boolean, resumeGuide: Boolean = false, shared: Boolean = false) {
         if (!accepted || busy) return
         if (!resumeGuide) { guideStarted = false; prepared = false }
         busy = true
         report = null
-        header("busy", if (deep) "Deep scan" else if (request) "Checking root access" else "Checking apps and files")
+        header("busy", "Scanning headset")
         body.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
         }, -1, dp(18))
-        body.line(if (deep) "Reading installed apps…"
-            else if (request) "Waiting up to 15 seconds for your manager…" else "No root permission requested.")
+        body.line("Reading installed apps…")
         val stage = body.getChildAt(body.childCount - 1) as TextView
-        if (deep) body.line("This may take a minute. No changes will be made.")
+        body.line("This may take a minute. Nothing will be changed.")
         worker.execute {
             val started = SystemClock.elapsedRealtime()
             val result = runCatching {
-                if (!deep) scan(packageManager, request)
-                else expandedScan(request, shared) { message ->
+                expandedScan(request, shared) { message ->
                     runOnUiThread { if (!isDestroyed && busy) stage.text = message }
                 }
             }
@@ -579,64 +576,110 @@ class MainActivity : Activity() {
         Result.UNKNOWN -> amber
     }
 
+    private fun backToReport() {
+        report?.let { render(it) } ?: home()
+    }
+
     private fun render(r: ScanReport) {
+        val o = Overview(r, saved != null)
+        val d = r.deep
         header("results", "Scan results")
-        val c = comparison(r)
-        val tint = if (r.found > 0) warning else if (r.uncertain > 0) amber else blue
-        card(tint) {
-            line(if (r.deep != null) "DEEP SCAN    /    FIXED CHECKS" else if (r.requested) "ROOT SCAN" else "LIMITED SCAN", 14, blue)
-            line(r.headline, 22, tint)
-            line("${r.found} found    •    ${r.uncertain} could not check", 18, white)
-            line(r.summary)
-            if (r.deep != null) line("App review, folder matches and shared files are counted separately below.", 16, blue)
-            if (r.requested) {
-                val resolved = r.elevated.values.count { it.result != Result.UNKNOWN }
-                line("Protected paths verified with root    $resolved of ${protectedPaths.size}", 16, blue)
-            }
-            line("Time since boot at scan    ${uptimeText(timeAtScan)}", 15, blue)
+        val tint = when {
+            r.root.result == Result.YES || o.known.isNotEmpty() -> warning
+            o.paths.isNotEmpty() || o.possible.isNotEmpty() || o.downloads.isNotEmpty() -> blue
+            else -> amber
         }
-        if (r.deep == null) body.action("Deep scan…", blue) { deepOptions() }
-        else deepSummary(r, r.deep)
-        if (canGuide(accepted, r)) {
-            body.action("Start guided cleanup") {
-                if (canGuide(accepted, r)) {
-                    guideStarted = true
-                    prepared = false
-                    sessionLog.note(Event.GUIDE)
-                    guide()
+        card(tint) {
+            line(o.title, 21, white)
+            line(o.note)
+            when (o.next) {
+                Next.GUIDE -> action("Start guided cleanup") {
+                    if (canGuide(accepted, r) && r === report) {
+                        guideStarted = true
+                        prepared = false
+                        guideStep = 1
+                        sessionLog.note(Event.GUIDE)
+                        guide()
+                    }
+                }
+                Next.APPS -> action("Review installed tools") { reviewTools(r) }
+                Next.PATHS -> action("Review file matches") { folders(r) }
+                Next.CLUES -> action("Review possible matches") { listApps(r) }
+                Next.DOWNLOADS -> action("Review shared files") { sharedFiles(r) }
+                Next.COMPARE -> action("Compare scans") { compareScreen(r) }
+                Next.HELP -> action("What should I do?") { help() }
+            }
+        }
+        route("Root access", o.rootNote, r.root.result) { rootInfo(r) }
+        route("Known apps", o.appNote + if (o.known.isNotEmpty() && o.possible.isNotEmpty())
+            "  ·  ${o.possible.size} other clues" else "", o.appStatus) {
+            if (o.known.isNotEmpty()) reviewTools(r)
+            else if (d != null) listApps(r, if (o.possible.isEmpty()) 3 else 0) else details(r)
+        }
+        route("System files", o.fileNote, o.fileStatus) { folders(r) }
+        route("Shared files", o.storageNote + if (o.storage?.partial == true && o.downloads.isNotEmpty()) "  ·  Partial scan" else "",
+            o.storageStatus) { if (o.storage == null) deepOptions() else sharedFiles(r) }
+        if (o.appUnknown && (o.known.isNotEmpty() || o.possible.isNotEmpty())) body.line("Could not check every app.", 16, amber)
+        if (saved != null && o.next != Next.COMPARE) route("Compare scans", comparison(r)!!.restart.label) { compareScreen(r) }
+        route("Details & log", "All checks, comparison and help") { tools(r) }
+        body.action("Home", blue) { home() }
+    }
+
+    private fun tools(r: ScanReport) {
+        header("tools", "Details & log")
+        body.line("Time since boot at scan    ${uptimeText(timeAtScan)}", 16, blue)
+        route("View all checks", "Root, known apps and individual paths") { details(r) }
+        r.deep?.let { d ->
+            route("Browse all apps", "${d.inventory.entries.size} listed  ·  ${d.inventory.entries.count { it.system }} system") { listApps(r, 3) }
+        }
+        route("Permissions & log") { showLog(r) }
+        route(if (saved == null) "Save for comparison…" else "Replace saved scan…") { saveBefore(r) { compareScreen(r) } }
+        route("Scan options") { deepOptions() }
+        route("Removal & reset help") { help() }
+        body.action("Back to results", blue) { render(r) }
+    }
+
+    private fun rootInfo(r: ScanReport) {
+        header("root", "Root access")
+        card {
+            line(r.root.result.label, 21, statusColor(r.root.result))
+            line(r.root.detail)
+            if (r.requested) {
+                val checked = r.elevated.values.count { it.result != Result.UNKNOWN }
+                line("Protected paths checked with root    $checked of ${protectedPaths.size}", 16, blue)
+            }
+        }
+        body.line("A skipped or blocked test leaves root access unknown. Other apps may have different access.")
+        body.line("Already removed root? Leave it uninstalled. Do not root again just to check.", 17, amber)
+        body.action("Back to results") { render(r) }
+        body.action("Scan options", blue) { deepOptions() }
+    }
+
+    private fun reviewTools(r: ScanReport) {
+        val o = Overview(r, false)
+        header("known", "Installed tools")
+        body.line("Turn off Root on Boot first. Remove only tools you installed and recognize.", 17, white)
+        o.known.forEach { id ->
+            val row = packageFinding(id, Result.YES)
+            val entry = r.deep?.inventory?.entries?.find { it.id == id }
+            card {
+                line(row.name, 21, white)
+                line(row.detail, 16, blue)
+                line(row.advice)
+                when {
+                    entry == null -> action("Review app details", blue) { details(r) }
+                    entry.removable(packageName) -> action(if (canRequestRemoval()) "Uninstall ${row.name}…" else "Settings for ${row.name}…", warning) {
+                        confirmApp(r, entry)
+                    }
+                    else -> line("Read-only. Android marks this app as protected.", 17, amber)
                 }
             }
-        } else {
-            body.line(if (r.requested) r.root.detail else "Guided cleanup needs a successful root scan. Keep root tools uninstalled if you already removed them.", 17, amber)
-            if (r.deep != null) body.line("Review apps can request an Android uninstall without root.", 16, blue)
         }
-        if (c != null) {
-            card {
-                line(c.restart.label, 21, white)
-                line(c.detail)
-                action("Compare scans", mint) { compareScreen(r) }
-            }
-        }
-        if (!canGuide(accepted, r)) body.action("Request root scan…", blue) { askRoot() }
-        body.action("View all checks", blue) { details(r) }
-        body.action("Permissions & log", blue) { showLog(r) }
-        val found = (r.packages + r.files).filter { it.result == Result.YES }
-        if (found.isNotEmpty()) {
-            body.line("What was found", 22, white)
-            found.forEach { row -> card {
-                line(row.name, 20, white)
-                line(row.detail, 17, warning)
-                if (row.detail !in apps) action("Removal guidance", blue) { info(row.detail, row.advice) }
-                else line(row.advice)
-            } }
-        }
-        body.action(if (c == null) "Save for comparison…" else "Replace saved scan…", blue) {
-            saveBefore(r) { compareScreen(r) }
-        }
-        body.action("Removal & reset help", blue) { help() }
-        body.action("Scan without root", blue) { refresh(false) }
-        body.action("Home") { home() }
+        if (o.possible.isNotEmpty()) route("Review possible matches", "A permission or name alone cannot identify a manager.") { listApps(r) }
+        body.line("After removal, fully restart and scan again. Renamed Magisk apps can be missed.")
+        body.action("Back to results", blue) { render(r) }
     }
+
 
     private fun details(r: ScanReport) {
         header("details", "All checks")
@@ -691,7 +734,7 @@ class MainActivity : Activity() {
 
     private fun openManager(row: Finding) {
         if (!guideStarted || row.result != Result.YES || row.detail !in apps) return
-        confirm("Open ${row.name}?", "Only continue if this is the manager you installed and trust. Check its settings and return here. Root Cleanup cannot verify a publisher by package name or see your changes.", "Open") {
+        confirm("Open ${row.name}?", "Only continue if this is the manager you installed and trust. Check its settings and return here. NBD Root Cleanup Beta cannot verify a publisher by package name or see your changes.", "Open") {
             try {
                 val intent = checkNotNull(packageManager.getLaunchIntentForPackage(row.detail))
                 check(intent.component?.packageName == row.detail)
@@ -703,93 +746,97 @@ class MainActivity : Activity() {
         }
     }
 
+    private var guideStep = 1
+
     private fun guide() {
         val r = report ?: return home()
         if (!guideStarted || !accepted) return home()
         val matches = r.packages.filter { it.result == Result.YES }
-        header("guide", "Guided cleanup")
-        body.line(if (r.requested) "Root was verified at the start of this guide. Each change needs your approval."
-            else "Limited rescan after an app check. Current root access is unknown. Check the visible apps below.")
-        if (saved == null) {
-            card(blue) {
-                line("Save a starting point", 21, white)
-                line("Save a private copy of the scan so you can see what changes after restarting.")
-                action("Save for comparison…", blue) { saveBefore(r) { guide() } }
+        if (!prepared) guideStep = 1
+        header("guide", when (guideStep) {
+            1 -> "Turn off Root on Boot"
+            2 -> "Review root apps"
+            else -> "Restart and recheck"
+        })
+        body.line("STEP $guideStep OF 3", 15, mint)
+        val steps = LinearLayout(this)
+        for (i in 1..3) steps.addView(View(this).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(2).toFloat()
+                setColor(color(if (i <= guideStep) mint else "#344861"))
             }
-        } else card {
-            line("Comparison saved", 20, mint)
-            line("The next scan will be compared with your saved results.")
-            line(restartSince(saved?.boot, boot).label, 16, blue)
-            action("Replace with this scan…", blue) { saveBefore(r) { guide() } }
-        }
-        card(if (!prepared) mint else "#29435A") {
-            line("01    Prepare", 22, white)
-            line("Turn off Root on Boot in Tiramisu or Singularity if present. Undo tweaks using your tool’s instructions. Revoke any saved grant for Root Cleanup before removing a manager.")
-            line("If your tools are already gone, leave them uninstalled. Use the power menu if root is unavailable.")
-            matches.forEach { row ->
-                line(row.advice)
-                action("Open ${row.name}…", blue) { openManager(row) }
-            }
-            val check = CheckBox(context).apply {
-                text = "I reviewed these steps and turned off Root on Boot where available."
-                setTextColor(color(white))
-                minHeight = dp(66)
-                textSize = 17f
-                isChecked = prepared
-                buttonTintList = android.content.res.ColorStateList.valueOf(color(mint))
-                filterTouchesWhenObscured = true
-            }
-            addView(check, -1, -2)
-            check.setOnCheckedChangeListener { _, yes ->
-                prepared = yes
-                if (yes) sessionLog.note(Event.READY)
-                guide()
-            }
-        }
-        if (prepared) {
-            card(mint) {
-                line("02    Remove recognized apps", 21, white)
-                if (matches.isEmpty()) {
-                    line("No recognized root apps are currently visible. This does not verify their files or active root.")
-                } else {
-                    line("Check the app name and package. Android asks before uninstalling. A limited scan follows each request.")
-                    matches.forEach { row ->
-                        line(row.detail, 16, blue)
-                        val label = if (canRequestRemoval()) "Uninstall ${row.name}…" else "Settings for ${row.name}…"
-                        action(label, warning) { remove(row) }
+        }, LinearLayout.LayoutParams(0, dp(5), 1f).apply { marginEnd = dp(5) })
+        body.addView(steps)
+        when (guideStep) {
+            1 -> {
+                card {
+                    line("Open your trusted tool and disable Root on Boot if available. Follow its removal instructions and undo your tweaks.", 17, white)
+                    matches.forEach { row -> action("Open ${row.name}…", blue) { openManager(row) } }
+                    line("Revoke saved grants for NBD Root Cleanup Beta before removing a manager. Leave missing tools uninstalled.")
+                }
+                val check = option("I reviewed these steps and turned off Root on Boot where available.", true)
+                val next = body.action("Next – review apps") {
+                    if (check.isChecked) {
+                        prepared = true
+                        sessionLog.note(Event.READY)
+                        guideStep = 2
+                        guide()
                     }
                 }
-                action("Recheck visible apps", blue) { refresh(false, true) }
-            }
-            val markers = r.files.filter { it.result == Result.YES }
-            if (markers.isNotEmpty()) card {
-                line("Files to review", 20, white)
-                markers.groupBy { it.advice }.forEach { (advice, rows) ->
-                    rows.forEach { line(it.detail, 16, blue) }
-                    line(advice)
+                next.isEnabled = false
+                next.alpha = .45f
+                check.setOnCheckedChangeListener { _, on ->
+                    next.isEnabled = on
+                    next.alpha = if (on) 1f else .45f
                 }
+                if (saved == null) route("Save for comparison…", "Optional. Compare fixed checks after restarting.") { saveBefore(r) { guide() } }
+                else body.line("A comparison is saved.", 16, blue)
             }
-            card {
-                line("03    Fully restart", 21, white)
-                line("Save your work first. Hold Power and choose Restart, or power off and back on. Sleep won’t do this. A normal restart can end a temporary root session.")
-                line("If root is still available, you can request a normal Android restart. This may ask your manager for a new grant.")
-                action("Request restart with root…", amber) { confirmRestart() }
+            2 -> {
+                if (!r.requested) body.line("Rechecked without root. Active root is unknown.", 16, amber)
+                if (matches.isEmpty()) body.line("No known root apps are visible. Renamed apps may be missed. Root can remain active until you fully restart.", 18, white)
+                else body.line("Only uninstall tools you recognize. Android may erase their data. After each request, apps are checked again without root.")
+                matches.forEach { row ->
+                    val item = r.deep?.inventory?.entries?.find { it.id == row.detail }
+                    card {
+                        line(row.name, 21, white)
+                        line(row.detail, 16, blue)
+                        line(row.advice)
+                        if (item != null && !item.removable(packageName)) line("Read-only. Protected app.", 17, amber)
+                        else action(if (canRequestRemoval()) "Uninstall ${row.name}…" else "Settings for ${row.name}…", warning) { remove(row) }
+                    }
+                }
+                body.action("Next – restart instructions") { guideStep = 3; guide() }
+                body.action("Recheck visible apps", blue) { refresh(false, true) }
             }
-            card {
-                line("04    Check again", 21, white)
-                line("After boot, open Root Cleanup and scan without root. Compare with your saved scan. Anything that could not be checked is still unknown.")
+            else -> {
+                card {
+                    line("Save your work. Hold Power and choose Restart, or turn the headset fully off and back on. Sleep won’t do this.", 18, white)
+                    line("After startup, open NBD Root Cleanup Beta. Scan without root and compare any saved results.")
+                    if (matches.isNotEmpty()) line("Known apps were still visible at your last scan.", 16, amber)
+                }
+                body.line("If matches persist, ask the tool’s maintainer before resetting or deleting anything.")
+                if (canGuide(accepted, r)) body.action("Request restart with root…", amber) { confirmRestart() }
             }
-        } else body.line("Confirm the preparation steps to see uninstall and restart options.", 17, amber)
-        body.action("Permissions & log", blue) { showLog(r) }
-        body.action("End guide", blue) { guideStarted = false; prepared = false; render(r) }
-        if (prepared) {
-            val removeCard = body.getChildAt(5)
-            scroll.post { if (page == "guide" && removeCard != null) scroll.scrollTo(0, removeCard.top) }
         }
+        if (guideStep > 1) body.action("Previous step", blue) {
+            guideStep--
+            if (guideStep == 1) prepared = false
+            guide()
+        }
+        body.action("End guide", blue) { endGuide(r) }
     }
 
+    private fun endGuide(r: ScanReport) {
+        guideStarted = false
+        prepared = false
+        guideStep = 1
+        render(r)
+    }
+
+
     private fun confirmRestart() {
-        if (!guideStarted || !prepared || !accepted || busy) return
+        if (!guideStarted || !prepared || !accepted || busy || guideStep != 3 || report?.let { canGuide(accepted, it) } != true) return
         if (exporting || exportPending != null) {
             info("Save in progress", "Finish saving the log before restarting.")
             return
@@ -814,11 +861,12 @@ class MainActivity : Activity() {
     }
     @Suppress("DEPRECATION")
     private fun remove(row: Finding) {
-        if (!accepted || !prepared || !guideStarted || busy) return
+        if (!accepted || !prepared || !guideStarted || busy || guideStep != 2 || report?.packages?.contains(row) != true) return
+        val scanned = report?.deep?.inventory?.entries?.find { it.id == row.detail }
         confirm("Uninstall ${row.name}?", "${row.detail}\n\nOnly continue if you recognize this app. Turn off Root on Boot if present and follow your tool’s removal steps first. Android may erase this app’s data. Removing the app can leave root files behind.") {
             if (row.detail !in apps || row.result != Result.YES) return@confirm
             val current = currentApp(row.detail)
-            if (current?.removable(packageName) != true) {
+            if (current?.removable(packageName) != true || (scanned != null && current != scanned)) {
                 info("Could not verify app", "The app is protected or no longer visible. Please scan again.")
                 return@confirm
             }
@@ -842,11 +890,11 @@ class MainActivity : Activity() {
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
         if (!accepted) return
-        if (code == 31) deepOptions()
+        if (code == 31) deepOptions(true)
         if (code == 32) {
             sessionLog.note(Event.RETURN)
             // Recheck apps and folders. Never reuse root or storage consent.
-            refresh(false, deep = true)
+            refresh(false)
         }
         if (code == 11) refresh(false)
         if (code == 10 && guideStarted) {
@@ -885,7 +933,7 @@ class MainActivity : Activity() {
             line("Root access • ${report.root.result.label}", 20, white)
             line(report.root.detail)
             line("A trusted manager must grant root. Android app permissions cannot turn it on. Scanning makes no changes.")
-            line("Deep scan permissions", 20, white)
+            line("Scan permissions", 20, white)
             line(if (broadVisibility()) "Android allows broad app queries for this profile." else "Android may filter the app list.")
             line(if (storageGranted()) "All files access is on. Turn it off in scan options after use." else "All files access is off or unavailable.")
             line("Only counts and fixed checks are logged. Other app IDs and shared file names stay out of logs.")
@@ -972,13 +1020,14 @@ class MainActivity : Activity() {
 
     private fun help() {
         header("help", "Removal and help")
+        if (report != null) body.action("Back to results", blue) { backToReport() }
         card {
             line("Removing root", 21, white)
             line("1   Turn off Root on Boot where available. Follow the removal instructions for your exact root tool and headset.")
             line("2   Revoke saved grants. Use guided cleanup or Android settings to uninstall only the root apps you recognize.")
-            line("3   Turn the headset fully off and on. Open Root Cleanup again and scan without root. Compare with your saved scan.")
+            line("3   Turn the headset fully off and on. Open NBD Root Cleanup Beta again and scan without root. Compare with your saved scan.")
             line("A normal app cannot delete system files without root. Even with permission, this app never deletes system files or flashes a boot image.", 17, mint)
-            line("If you used All files access, open Deep scan and turn off access in Android settings afterwards.")
+            line("If you used All files access, open Scan options and turn off access in Android settings afterwards.")
         }
         card {
             line("Game still blocking you?", 21, white)
@@ -1000,7 +1049,9 @@ class MainActivity : Activity() {
         if (busy) return
         when {
             !accepted || page == "home" -> finish()
-            page in setOf("details", "compare", "apps", "shared", "folders") -> report?.let { render(it) } ?: home()
+            page == "guide" -> report?.let { endGuide(it) } ?: home()
+            page == "terms" -> more()
+            page in setOf("tools", "help", "options", "root", "known", "details", "compare", "apps", "shared", "folders") -> backToReport()
             else -> home()
         }
     }

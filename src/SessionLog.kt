@@ -22,7 +22,7 @@ class SessionLog {
     fun recordScan(report: ScanReport, durationMs: Long, canRequestRemoval: Boolean, comparison: Comparison? = null, uptime: Long? = null) {
         appendEntry(buildString {
             appendLine(if (report.requested) "Root scan requested" else "Standard scan")
-            appendLine("${report.found} found • ${report.uncertain} could not check • $durationMs ms")
+            appendLine("Fixed checks only • ${report.found} found • ${report.uncertain} could not check • $durationMs ms")
             appendLine("Android uninstall request • " + if (canRequestRemoval) "Permission granted" else "Unavailable")
             appendLine("Root access • ${report.root.result.label}")
             appendLine(report.root.detail)
@@ -38,7 +38,7 @@ class SessionLog {
             if (uptime != null) appendLine("Time since boot • " + uptimeText(uptime))
             if (comparison != null) appendLine("\n" + comparison.text())
             if (report.requested) {
-                appendLine("Protected paths checked with root • ${report.elevated.size} of ${protectedPaths.size}")
+                appendLine("Protected paths checked with root • ${report.elevated.values.count { it.result != Result.UNKNOWN }} of ${protectedPaths.size}")
             }
             appendLine()
             appendLine("APPS IN THIS PROFILE")
@@ -75,7 +75,7 @@ class SessionLog {
         appendEntry("Uninstall requested for $name. Only a new scan can check whether it is still visible.")
     }
 
-    fun snapshot(): String = if (empty) "" else "Root Cleanup • Beta 5\nLatest events first • local headset time\n\n" +
+    fun snapshot(): String = if (empty) "" else "NBD Root Cleanup Beta • 2.0 Beta 6\nLatest events first • local headset time\n\n" +
         entries.joinToString("\n\n--------------------\n\n")
 }
 

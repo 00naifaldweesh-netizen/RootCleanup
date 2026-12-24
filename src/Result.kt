@@ -116,7 +116,7 @@ fun rootUnknown(why: String) = Finding("Root access now", why, Result.UNKNOWN)
 
 fun rootResponse(exit: Int, output: String): Finding = when (uidResult(exit, output)) {
     Result.YES -> Finding("Root access now", "This app or its test ran as root (UID 0).", Result.YES,
-        "Revoke any grant for Root Cleanup in the manager. Disable Root on Boot, follow the removal steps and fully restart.")
+        "Revoke any grant for NBD Root Cleanup Beta in the manager. Disable Root on Boot, follow the removal steps and fully restart.")
     Result.NO -> Finding("Root access now", "The test returned a non-root user ID. Other apps may still have root.", Result.NO)
     Result.UNKNOWN -> rootUnknown(if (exit != 0) "The su request failed or was denied. Root access is unconfirmed."
         else "The su reply was not a single user ID. Root access is unconfirmed.")
