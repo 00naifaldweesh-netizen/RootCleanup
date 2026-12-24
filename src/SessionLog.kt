@@ -26,6 +26,15 @@ class SessionLog {
             appendLine("Android uninstall request • " + if (canRequestRemoval) "Permission granted" else "Unavailable")
             appendLine("Root access • ${report.root.result.label}")
             appendLine(report.root.detail)
+            report.deep?.let { d ->
+                appendLine("Deep scan • ${d.inventory.entries.size} apps • ${d.inventory.review.size} to review")
+                if (d.inventory.partial) appendLine("App list • Could not check everything")
+                appendLine("Folder search • ${d.names} names found • ${d.blocked} incomplete folders")
+                for (area in d.areas) appendLine("${area.path} • ${area.hits.size} found • " +
+                    if (area.complete) "Search finished" else "Could not check everything")
+                d.shared?.let { appendLine("Shared storage • ${it.inspected} entries • ${it.files.size} matches • " +
+                    if (it.partial) "Could not check everything" else "Search finished") }
+            }
             if (uptime != null) appendLine("Time since boot • " + uptimeText(uptime))
             if (comparison != null) appendLine("\n" + comparison.text())
             if (report.requested) {
@@ -66,11 +75,13 @@ class SessionLog {
         appendEntry("Uninstall requested for $name. Only a new scan can check whether it is still visible.")
     }
 
-    fun snapshot(): String = if (empty) "" else "Root Cleanup • Beta 4\nLatest events first • local headset time\n\n" +
+    fun snapshot(): String = if (empty) "" else "Root Cleanup • Beta 5\nLatest events first • local headset time\n\n" +
         entries.joinToString("\n\n--------------------\n\n")
 }
 
 enum class Event(val description: String) {
+    APP_REQUEST("Requested Android review for a user app. Check again after returning."),
+    INSTALLER("Removed one selected installer from Download. Installed apps are unchanged."),
     GUIDE("Started guided cleanup after a root scan"),
     READY("User confirmed preparatory steps"),
     SAVE("Saved a private scan for comparison"),

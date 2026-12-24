@@ -2,16 +2,18 @@ package org.questtools.rootcleanup
 
 // Changing the terms requires incrementing this revision so an old choice never
 // silently accepts new terms. Acceptance and a root prompt are separate actions.
-const val TERMS_REVISION = 1
+const val TERMS_REVISION = 2
 fun hasAgreement(revision: Int) = revision == TERMS_REVISION
 fun canGuide(agreed: Boolean, r: ScanReport) =
     agreed && r.requested && r.root.result == Result.YES
 
 val terms = listOf(
     "Your headset" to "Use this beta only on a headset you own or have permission to manage. Back up your files and saves first.",
-    "Root access" to "Guided cleanup needs existing root. A separate prompt lets you request it. Only trust a manager you recognize. It may remember your choice. Revoke access after use. This app cannot root the headset.",
-    "What can change" to "Scans read app names, user ID and file details. You decide whether to open a manager, request an uninstall or restart. Uninstalls can erase app data. Restarting can lose unsaved work. This app never deletes system files.",
-    "Privacy" to "Everything runs offline. This app remembers the terms revision locally. You can save one private scan for comparison and export a log yourself. No analytics, accounts or uploads.",
+    "Deep scan" to "Only start this if you agree to review installed apps in this profile, including system apps, and search system folders for root tools. Names can match by accident. Check each result before acting.",
+    "Shared storage" to "Optional All files access allows broad reading and writing in shared storage. A separate choice lets the scan check file names and APK identities. Removing a downloaded APK permanently deletes that file. Turn off access in Android settings afterwards.",
+    "Root access" to "The root guide and protected checks need existing root. A separate prompt lets you request it. Only trust a manager you recognize. It may remember your choice. Revoke access after use. This app cannot root the headset.",
+    "What can change" to "Scans read app names, user ID and file details. You decide whether to open a manager, request an uninstall, delete one installer or restart. Uninstalls can erase app data. Restarting can lose unsaved work. This app never deletes system files.",
+    "Privacy" to "Everything runs offline. This app remembers the terms revision locally. You can save one private scan for comparison and export a log yourself. The inventory and shared file names stay out of saved scans and logs. No analytics, accounts or uploads.",
     "Beta limits" to "Results can be incomplete or wrong. This app cannot guarantee full removal or game access. It never masks root or changes games. The software is provided as is, without warranty. The MIT license still applies."
 )
 
@@ -32,19 +34,28 @@ fun uptimeText(milliseconds: Long): String {
 
 // This schema is stable across processes. Never persist device IDs, raw output,
 // PATH directories, unrelated apps or arbitrary strings from other processes.
+// Revision 1 contained exactly the five original IDs. Preserve their order when upgrading.
+private val legacyKeys = listOf("Root access", "tir.am.isu", "com.sukisu.nova",
+    "com.lumi.singularity", "com.singularity.magisk", "com.topjohnwu.magisk") + markerPaths(null)
 private val keys = listOf("Root access") + apps.keys + markerPaths(null)
 private val symbols = mapOf(Result.YES to 'Y', Result.NO to 'N', Result.UNKNOWN to '?')
 data class Snapshot(val boot: Int?, val rows: Map<String, Result>) {
-    fun encode() = "1|${boot ?: "-"}|" + keys.map { symbols.getValue(rows.getValue(it)) }.joinToString("")
+    fun encode() = "2|${boot ?: "-"}|" + keys.map { symbols.getValue(rows.getValue(it)) }.joinToString("")
     companion object {
         fun read(value: String?): Snapshot? {
             if (value == null || value.length > 256) return null
             val parts = value.split('|')
-            if (parts.size != 3 || parts[0] != "1" || parts[2].length != keys.size) return null
+            if (parts.size != 3) return null
+            val schema = when (parts[0]) {
+                "1" -> legacyKeys
+                "2" -> keys
+                else -> return null
+            }
+            if (parts[2].length != schema.size) return null
             val boot = if (parts[1] == "-") null else
                 parts[1].toIntOrNull()?.takeIf { it >= 0 } ?: return null
-            val data = mutableMapOf<String, Result>()
-            keys.forEachIndexed { i, key ->
+            val data = keys.associateWith { Result.UNKNOWN }.toMutableMap()
+            schema.forEachIndexed { i, key ->
                 data[key] = symbols.entries.firstOrNull { it.value == parts[2][i] }?.key ?: return null
             }
             return Snapshot(boot, data)

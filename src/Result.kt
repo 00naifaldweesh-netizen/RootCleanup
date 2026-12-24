@@ -16,12 +16,13 @@ data class Finding(
     val kind: EntryKind? = null
 )
 
-data class ScanReport(
+data class ScanReport @JvmOverloads constructor(
     val root: Finding,
     val packages: List<Finding>,
     val ordinaryFiles: List<Finding>,
     val requested: Boolean = false,
-    val elevated: Map<String, Finding> = emptyMap()
+    val elevated: Map<String, Finding> = emptyMap(),
+    val deep: DeepReport? = null
 ) {
     // Different views of the same path are possible. Keep any positive observation.
     // A failed second check cannot turn an unknown into an absence.
@@ -57,7 +58,9 @@ val apps = linkedMapOf(
     "com.sukisu.nova" to "SukiSU Nova",
     "com.lumi.singularity" to "Singularity",
     "com.singularity.magisk" to "Singularity-Magisk",
-    "com.topjohnwu.magisk" to "Magisk"
+    "com.topjohnwu.magisk" to "Magisk",
+    "me.weishu.kernelsu" to "KernelSU",
+    "me.bmax.apatch" to "APatch"
 )
 
 fun packageFinding(id: String, result: Result): Finding {
@@ -68,6 +71,7 @@ fun packageFinding(id: String, result: Result): Finding {
         "com.lumi.singularity" -> "Turn off Root on Boot in Singularity. Undo tweaks using its instructions before uninstalling."
         "com.singularity.magisk" -> "Turn off Root on Boot in Singularity first. Follow the fork’s removal instructions, then remove this manager."
         "com.topjohnwu.magisk" -> "Use Magisk’s built-in uninstaller if your setup supports it. Just deleting the app can leave root installed."
+        "me.weishu.kernelsu", "me.bmax.apatch" -> "Check the manager’s removal instructions for your exact installation. A phone boot image can damage a headset. Removing the manager alone may leave root active."
         else -> error("Missing removal guidance")
     }
     return Finding(name, id, result, when (result) {
