@@ -1,47 +1,54 @@
-# Root Cleanup for Meta Quest
+# NBD Root Cleanup Beta for Meta Quest
 
-**Beta 5 · 1.0.0-beta.5 · Android version code 5**
+**2.0 Beta 6 · 2.0.0-beta.6 · Android version code 6**
 
-Root Cleanup is a 2D Kotlin app that runs offline. It checks for specific apps and file paths, explains the findings and lets you request an uninstall through Android. It never conceals root, changes a game, deletes system files or resets a device. It cannot guarantee that a game will accept the headset.
+An offline Kotlin app for reviewing root access, installed managers and leftover files on your own Quest. It does not install or hide root, change games, delete system files or reset the headset. A scan cannot guarantee full removal or game access.
 
 ## Start here
 
-**Already removed your root tools?** Leave them uninstalled. Use **Choose scan options** under **Deep scan**, keep **Use existing root** off and press **Review and scan**. You can review user apps and request Android uninstalls without root. Only the protected probes, root guide and optional restart request need an existing grant.
+1. Read the [Beta Terms of Service](BETA-TERMS.md), check the box and choose **Agree and continue**, or decline to exit. Beta 6 has shorter terms and asks everyone to review revision 3. Accepting does not start a scan or grant permission.
+2. Choose **Scan headset**. It checks the apps Android shows in this profile, specific paths and 13 system folders. Root and shared storage are off by default. If you already removed root, leave it uninstalled.
+3. Read the first recommendation. Tap any of the four result rows for details. An installer in Downloads can remain after an app is uninstalled. Several paths can belong to a single tool.
+4. To compare before and after a restart, choose **Details & log** → **Save for comparison**. After restarting, choose **Scan and compare** and open **Compare scans**. A previous comparison is preserved across updates. Older snapshots show unknown for checks added later.
 
-For a quick check use **Scan without root**, or **Scan and compare** if you saved a scan. Beta 5 reads the earlier comparison and marks new checks unknown for the older scan. Never root a headset just to make an unknown result disappear.
+| Result row | How to read it |
+| --- | --- |
+| Root access | The scan checks whether this app ran as root. A skipped or blocked test is **Could not check**. |
+| Known apps | Exact IDs identify known tools. Names and declared permissions are separate clues. A renamed Magisk can be missed. |
+| System files | Each matching path appears once in the overview, even when two checks found it. Blocked paths and incomplete folders are shown separately. |
+| Shared files | Optional. Repeated installer IDs are grouped with a count. Deleting an APK cannot uninstall an installed app or switch off root. |
 
-On first launch or a change to the terms revision, read the [Beta Terms of Service](BETA-TERMS.md). Check the box and press **Agree and continue**, or decline to exit. This happens before scanning. Accepting the terms never requests root. The app remembers the accepted revision in private storage on this Android profile. **Review beta terms** lets you read them again or withdraw and erase the agreement, saved comparison and in-memory log. This leaves exported logs and external root grants for you to manage separately.
+The app remembers the terms revision in this profile. **Help & beta terms** → **Review beta terms** lets you withdraw and clear the agreement, saved comparison and in-memory log. Manage exported logs and external grants separately.
 
 ## Install the test APK
 
-**Already have the supplied Beta 2, Beta 3 or Beta 4?** This test APK has the same package and signing certificate. Install it as an update. Beta 5 is still a test build. Its signing key is temporary. Builds signed with other keys cannot update it in place.
+**Already have the supplied Beta 2, 3, 4 or 5?** This test APK has the same package and signing certificate. Install it as an update. Beta 6 is still a test build. Its signing key is temporary. Builds signed with other keys cannot update it in place.
 
 **Already have Beta 1?** Uninstall only **Root Cleanup** (`org.questtools.rootcleanup`) from the headset before installing this APK. This build has a different temporary signing key, so an in-place update will fail. Removing the scanner deletes its local app data and does not undo root. Do not remove any other app just to update this one. This beta has no physical headset validation yet.
 
-1. Download **RootCleanup-beta.5.apk**. You can use the same trusted APK installer you used for Beta 1. If using a PC, compare the first command’s output below to the APK entry in **RootCleanup-beta.5-SHA256SUMS.txt**. Stop if they differ.
+1. Download **NBD-RootCleanup-beta.6.apk** from the [2.0 Beta 6 pre-release](https://github.com/00naifaldweesh-netizen/RootCleanup/releases/tag/v2.0.0-beta.6). You can use the same trusted APK installer you used for Beta 1. If using a PC, compare the first command’s output below to the APK entry in **NBD-RootCleanup-beta.6-SHA256SUMS.txt**. Stop if they differ.
 2. For USB installation, enable developer mode, get [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools), place the APK beside adb.exe and open PowerShell there. Connect a USB data cable. Approve USB debugging only for your trusted PC.
-3. Check that one headset shows `device` before running the last two commands. You can also launch the app from Unknown Sources where available.
+3. Check that one headset shows `device` before running the last two commands. Look for **NBD Root Cleanup Beta** in Unknown Sources where available. The package remains `org.questtools.rootcleanup`.
 
 ```powershell
-Get-FileHash .\RootCleanup-beta.5.apk -Algorithm SHA256
+Get-FileHash .\NBD-RootCleanup-beta.6.apk -Algorithm SHA256
 .\adb.exe devices
-.\adb.exe install -r .\RootCleanup-beta.5.apk
+.\adb.exe install -r .\NBD-RootCleanup-beta.6.apk
 .\adb.exe shell am start -n org.questtools.rootcleanup/.MainActivity
 ```
 
-## Deep scan
+## Scan options and next steps
 
-1. Open **Choose scan options**. Both optional boxes start unchecked. Read the scope and confirm each scan. A scan makes no changes. An incomplete scan cannot rule out root.
-2. To include shared files on Android 11 or newer, choose **Allow files access**. Approve All files access for Root Cleanup only if you accept broad read/write access to shared storage. Return and check **Include shared storage**. If Quest blocks the settings screen, leave it off and check Downloads in Files. Turn this access off through **Manage files access** after use. Android can retain the grant across launches.
-3. Leave **Use existing root** off unless you already have a trusted manager and want to request a protected search. A failed root attempt normally falls back to an ordinary folder search. An unknown or malformed result does not prove removal.
-4. Choose **Review and scan** and confirm. The first card counts fixed checks only. The app list, system folder results and shared files have separate totals and can overlap. They must not be added up to infer the number of root installations.
-5. **Review apps** separates known IDs from possible matches. **Browse all apps** searches names and package IDs. **Change list** switches between matches, user apps, system apps and all entries. Verify the exact ID. Follow your tool's removal instructions and turn off Root on Boot first. Each uninstall request has a confirmation and Android controls the final decision. Returning rechecks apps and folders without asking for root or including shared storage.
-6. **Review folders** shows matched paths, the names searched and coverage per folder. Use the removal instructions for the actual tool. Never bulk-delete system files.
-7. **Review shared files** shows possible names and recognized installers. Only directly downloaded APKs in the primary Download folder matching a known ID can offer **Delete installer**. This action permanently deletes one file after confirmation. Removing a download does not uninstall an app, change the boot image or turn off root.
+- **Scan options** lets you add shared files, existing root, or both. Both options start unchecked each time. Review the scope and confirm. You can cancel without scanning. A scan makes no changes.
+- For shared files on Android 11 or later, choose **Allow files access**. Approve All files access only if you accept broad read/write access to shared storage. Return, select **Check shared files & APKs**, and choose **Scan headset**. If Quest blocks settings, check Downloads manually. Return to **Manage files access** to turn off the grant after use. Android can retain it across launches.
+- Leave **Use existing root** off unless you already have a trusted manager and want a protected search. The app asks before using root and can fall back to an ordinary folder search. An incomplete check leaves the answer unknown.
+- **Known apps** shows installed tools or possible matches. The possible matches list is read-only. A file manager can declare a superuser permission. **Details & log** → **Browse all apps** lets you search visible names and package IDs and change the list. If you recognize a renamed tool, verify it before requesting removal. Each uninstall needs confirmation and Android controls the final decision. Returning rechecks apps and folders without root or shared storage.
+- **System files** shows matched paths, advice, names searched and folder coverage. Never delete a system entry by name. **Details & log** → **View all checks** gives the full fixed checklist.
+- **Shared files** shows possible names and recognized installers. Only eligible, directly downloaded APKs in the primary Download folder matching a known ID offer **Delete installer**. You must confirm each permanent deletion. A matching ID alone does not prove who signed a file.
 
 ### What it can see
 
-- The app declares [QUERY_ALL_PACKAGES](https://developer.android.com/training/package-visibility/declaring) and seven exact package queries. Android grants broad visibility at install time on supported devices. The in-app confirmation is separate. The app asks PackageManager for current-profile packages, including system, disabled and sideloaded apps. Root Cleanup excludes itself. It checks IDs, labels and declared ACCESS_SUPERUSER usage. A name hint or a permission can flag a harmless app, and a renamed tool can be missed. Results do not authenticate a publisher. The list is paginated and searched locally. System and updated system apps stay read-only in this list.
+- The app declares [QUERY_ALL_PACKAGES](https://developer.android.com/training/package-visibility/declaring) and seven exact package queries. Android grants broad visibility at install time on supported devices. The scan starts only after you choose it. The app asks PackageManager for current-profile packages, including system, disabled and sideloaded apps. The scanner excludes itself. It checks IDs, labels and declared ACCESS_SUPERUSER usage. A name hint or a permission can flag a harmless app, and a renamed tool can be missed. Results do not authenticate a publisher. The list is paginated and searched locally. System and updated system apps stay read-only in this list.
 - A fixed read-only find command checks 13 starting folders. See [the exact lists and parser](src/Deep.kt). It searches names such as su, magisk, ksud and apd. It does not follow links, cross nested filesystems or open file contents. Missing roots, skipped links at starting paths, command failures, malformed responses, blocked reads and timeouts can leave coverage incomplete. The app waits up to 30 seconds per attempt, caps replies at 128 KiB and accepts up to 256 matches per folder. Some Android implementations can silently restrict results. No external value enters this command. The optional root search adds this step to the UID-gated fixed probe, using one manager request.
 - [MANAGE_EXTERNAL_STORAGE](https://developer.android.com/training/data-storage/manage-all-files) grants broad access to shared storage. It cannot unlock protected system files. The optional search checks primary shared storage, omitting links and app-private Android/data and Android/obb. It matches file names and reads APK metadata, including APKs with renamed files. It limits work to 100,000 entries, 400 APKs, 128 MiB per APK and 300 results. It checks a 25-second budget between entries. Slow filesystem operations may take longer. Missing access, unreadable APKs and limits can leave an incomplete scan.
 - Eligible downloaded APKs are hashed locally. Before deleting, the app checks the canonical path, regular-file type, package ID, size, timestamp and SHA-256 again. It refuses changed files and links. Do not modify files concurrently. There is a small interval between verification and filesystem deletion. No root command ever removes files. Keep a backup if you need the installer.
@@ -49,11 +56,11 @@ Get-FileHash .\RootCleanup-beta.5.apk -Algorithm SHA256
 
 ## Guided cleanup on an already rooted headset
 
-1. Choose **Request root scan** and read the confirmation. Only allow a trusted existing manager. Prefer a one-time grant. If access is refused, missing, malformed or timed out, the guide stays locked. Reviewing the limited scan and Android app settings remains possible.
+1. Choose **Scan options** → **Use existing root** → **Review root request** and read the confirmation. Only allow a trusted existing manager. Prefer a one-time grant. If access is refused, missing, malformed or timed out, the guide stays locked. You can still review visible apps and use Android app settings.
 2. When the current scan verifies UID 0, select **Start guided cleanup**. Select **Save for comparison** before removing apps. You decide whether to save. This keeps one fixed set of results locally until you clear, replace or withdraw it. A scan does not silently replace it.
-3. In **Prepare**, open recognized managers as needed. Disable **Root on Boot** where available, follow the removal instructions for your exact tool and version, and revoke saved permissions. Check the preparation box when done. The checkbox records your confirmation. Root Cleanup cannot inspect those switches itself.
-4. Select a recognized app for removal, review the package and confirm. Android controls removal. Returning prompts a limited rescan, which does not ask for root again. Finishing the guide, starting a new scan or recreating the activity ends this session. A saved comparison never grants access to cleanup.
-5. Save work and logs before restarting. Prefer the headset power menu. **Request restart with root** is a separate, optional action. Confirming asks su for a new UID check and only on a successful root check requests an ordinary Android reboot. Unsaved work may be lost. If blocked, use the power menu. The app never retries automatically, powers off without approval or initiates a reset.
+3. In **Turn off Root on Boot**, open recognized managers as needed. Disable **Root on Boot** where available, follow the removal instructions for your exact tool and version, and revoke saved permissions. Check the preparation box and select **Next – review apps** when done. The checkbox records your confirmation. Root Cleanup cannot inspect those switches itself.
+4. Select a recognized app for removal, review the package and confirm. Android controls removal. Returning runs another scan without root or shared files. Select **Next – restart instructions** for the final step. Finishing the guide, starting a new scan or recreating the activity ends this session. A saved comparison never grants access to cleanup.
+5. Save work and logs before restarting. Prefer the headset power menu. **Request restart with root** is optional and available only while the current result still confirms root. It disappears after a rescan without root. Confirming asks su for a new UID check and only on a successful root check requests an ordinary Android reboot. Unsaved work may be lost. If blocked, use the power menu. The app never retries automatically, powers off without approval or initiates a reset.
 6. After a full restart, reopen the app and use **Scan and compare**. Open **Compare scans** to see earlier and current results. No root access is required for this check. You may clear the snapshot on that page.
 
 ### Reading a comparison
@@ -64,7 +71,7 @@ The private snapshot contains Android’s boot count when available plus one sta
 - **Found → Not found** means the entry was no longer visible at that check. It cannot prove every part of a tool is gone.
 - **Found → Found** on a later boot needs investigation. A component may have stayed or been recreated. The app cannot tell those cases apart.
 
-For example, six findings may mean one root grant, two managers, one su entry and two ksud entries. Removing both apps can still leave four findings in that boot. The Tiramisu project describes a running-kernel method of providing su. The standard SukiSU Nova daemon and its link can point to the same program. Beta 5 distinguishes regular files and symbolic links where metadata allows, without reading link targets. A system path may be temporary and a data path can survive reboot. The scanner never infers permanence from a pathname.
+For example, six findings may mean one root grant, two managers, one su entry and two ksud entries. Removing both apps can still leave four findings in that boot. The Tiramisu project describes a running-kernel method of providing su. The standard SukiSU Nova daemon and its link can point to the same program. Beta 6 distinguishes regular files and symbolic links where metadata allows, without reading link targets. A system path may be temporary and a data path can survive reboot. The scanner never infers permanence from a pathname.
 
 ### Why there is no bulk file deletion
 
@@ -72,19 +79,19 @@ A normal app cannot delete system files without root. Even a root grant cannot e
 
 ## If a game still says the headset is rooted
 
-1. Start with the ordinary scan. **Request root scan** is required only for the guided workflow. An app or file match alone cannot confirm active root. **Could not check** means the answer remains unknown. A normal Android app cannot delete system files without root.
+1. Start with the ordinary scan. Only the root guide and privileged operations need existing root. An app or file match alone cannot confirm active root. **Could not check** means the answer remains unknown. A normal Android app cannot delete system files without root.
 2. If you used Tiramisu, review both **Tiramisu** and **SukiSU Nova**. If the tool is still installed, switch off **Root on Boot** in Tiramisu or Singularity if enabled. Follow the developer’s removal instructions for your exact tool and headset version before uninstalling managers. If the tools are gone, leave them uninstalled. Do not root again just to check.
 3. Use uninstall only for apps you recognize. The scanner asks first, then requests Android’s uninstall screen or app settings. Uninstalling can erase the selected app’s data. If blocked, look in the app menu under Unknown Sources. For standard Magisk, use its built-in uninstall process if supported by your setup. Avoid generic phone flashing procedures on a Quest.
-4. Fully power off, turn the headset on again and rescan. The app shows time since boot at the time of the scan, including sleep. If you already restarted after removal, there is no need to keep restarting.
+4. Fully power off, turn the headset on again and rescan. **Details & log** shows time since boot at the scan, including sleep. If you already restarted after removal, there is no need to keep restarting.
 5. If no match appears and a game still blocks you, ask the game developer to review the error. Include the exact error code, game version and build, headset model, what you removed and whether you restarted. If a positive finding persists after restart, seek device-specific support from the tool maintainer or Meta. Never delete a file based only on its name.
 
 **A factory reset erases local data.** This includes apps, local files, account information on the headset and unsynced saves. It may leave modified firmware unchanged. An uncertain scan alone is no reason to reset. Ask Meta Support first. If a reset is necessary, verify backups before proceeding. Charge to at least 50%. Power off, then hold Power and Volume Down until the boot menu appears. Highlight Factory Reset with the volume buttons and use Power to select. Confirm only if ready to erase the data. See [Meta’s reset guide](https://www.meta.com/help/quest/149134797159340/). The app offers instructions only.
 
-## Permissions and logs in Beta 5
+## Permissions and logs in Beta 6
 
 The app waits for you to choose a scan after accepting the terms. It never asks for root on launch, when returning from an uninstall request, or when saving a log. The ordinary scan checks seven declared package IDs and file metadata. Android's app sandbox can limit visibility of protected files.
 
-**Request root scan** asks for confirmation on each run. Use it only with an existing, trusted root manager. Prefer a one-time grant. Revoke any saved grant afterwards. Do not reinstall root tools to use this feature. A manager can record a decision or remember it without showing another prompt.
+**Review root request** asks for confirmation on each run. Use it only with an existing, trusted root manager. Prefer a one-time grant. Revoke any saved grant afterwards. Do not reinstall root tools to use this feature. A manager can record a decision or remember it without showing another prompt.
 
 If approved, the scanner makes one request to the installed su program. It runs a fixed, read-only check that verifies the user ID with Android’s id command. When that command returns UID 0, stat checks the following four paths without opening their contents.
 
@@ -93,11 +100,11 @@ If approved, the scanner makes one request to the installed su program. It runs 
 - `/data/adb/magisk/su`
 - `/data/adb/magisk/magisk`
 
-The privileged command never accepts typed text, package names or PATH entries. The quick root check accepts only the expected output format, with a 64-byte cap and a 15-second wait. The separate Deep scan has the limits above. For the extra file probes, only a recognized missing-file response means **Not found**. Permission failures, unexpected responses, a timeout and a missing su remain uncertain. If either scan sees a file, the combined report keeps that finding. The log shows both observations when available. A new ordinary scan replaces the displayed results. A separate saved comparison stays in place.
+The privileged command never accepts typed text, package names or PATH entries. The scan combines the fixed checks and folder search in one request with the time and size limits above. For the extra file probes, only a recognized missing-file response means **Not found**. Permission failures, unexpected responses, a timeout and a missing su remain uncertain. If either scan sees a file, the combined report keeps that finding. The log shows both observations when available. A new ordinary scan replaces the displayed results. A separate saved comparison stays in place.
 
-**Permissions & log** shows the root result, whether the app can request an uninstall, and the eight most recent scan, guide, comparison-save and removal or restart events in the current session. An uninstall request does not show whether the user confirmed it in Android. Check the subsequent scan. The Android permission `REQUEST_DELETE_PACKAGES` permits an uninstall request. The user and headset still control removal. If permission is unavailable the app offers system app settings. There is no Android permission that turns an ordinary APK into a root manager. The app cannot root a device. The only privileged operation beyond the read-only scan is the separately confirmed restart request.
+**Details & log** → **Permissions & log** shows the root result, whether the app can request an uninstall, and the eight most recent scan, guide, comparison-save and removal or restart events in the current session. An uninstall request does not show whether the user confirmed it in Android. Check the subsequent scan. The Android permission `REQUEST_DELETE_PACKAGES` permits an uninstall request. The user and headset still control removal. If permission is unavailable the app offers system app settings. There is no Android permission that turns an ordinary APK into a root manager. The app cannot root a device. The only privileged operation beyond the read-only scan is the separately confirmed restart request.
 
-**Save log** asks before writing the visible log to a UTF-8 text file named `RootCleanup-<timestamp>.txt`. Find it under Downloads on Android 10 or newer. If Downloads is unavailable or the device is older, use the Android file picker when available. Choose local storage to keep the file on the headset. If both options are blocked, use the on-screen preview. Review a saved log before sharing it. Anyone with access to the file may see your scan times, durations, permission status, app matches, root results, known paths, uptime and comparison details.
+**Save log** asks before writing the visible log to a UTF-8 text file named `NBD-RootCleanup-<timestamp>.txt`. Find it under Downloads on Android 10 or newer. If Downloads is unavailable or the device is older, use the Android file picker when available. Choose local storage to keep the file on the headset. If both options are blocked, use the on-screen preview. Review a saved log before sharing it. Anyone with access to the file may see your scan times, durations, permission status, app matches, root results, known paths, uptime and comparison details.
 
 **Clear log** asks before clearing session events. It leaves current scan results and previously saved files in place. Delete exported files yourself in Files if you no longer need them. The session log is lost when Android destroys the activity, including during some window changes. Save first if you need a record after restart.
 
@@ -158,7 +165,7 @@ For the optional Android UI suite, use JDK 21, curl and Python 3. The first run 
 bash tests/ui.sh
 ```
 
-Nine Robolectric tests simulate the Android 14 activity, agreement, withdrawal, changed terms, denied root, a limited scan, before-and-after comparison, the guide, optional scan consent, denied storage, system-app protection, changed app identity and cancellation. The Android UI uses simulated results for privileged paths. It never requests real root during the tests.
+Twelve Robolectric tests simulate the Android 14 activity, agreement, withdrawal, changed terms, denied root, a scan without root, before-and-after comparison, the guide, optional scan consent, denied storage, system-app protection, changed app identity, downloaded installers without an installed manager, permission-only clues and cancellation. The Android UI uses simulated results for privileged paths. It never requests real root during the tests.
 
 Hardware tests still needed include special storage access, actual installer deletion and protected traversal, Quest window sizing, controller clicks, current-profile visibility, all confirmation dialogs, log preview, Downloads and file picker export, cancelled and permitted uninstalls, blocked requests, time since boot, root manager responses, restarting, boot count reporting and a full power cycle. Do not root or erase a headset to test. Passing these tests does not predict how any particular game will respond.
 
@@ -170,23 +177,23 @@ Use the Linux tools above inside WSL. For a permanent key, create it only once, 
 keytool -genkeypair -keystore "$HOME/rootcleanup.p12" -storetype PKCS12 -alias rootcleanup -keyalg RSA -keysize 3072 -validity 10000
 KEYSTORE="$HOME/rootcleanup.p12" bash build.sh
 bash tests/run.sh build/RootCleanup.apk
-cp build/RootCleanup.apk build/RootCleanup-beta.5.apk
+cp build/RootCleanup.apk build/NBD-RootCleanup-beta.6.apk
 
 ```
 
-For a public release, use a clone of your repository. Copy the project files into it, confirm the license and review the changes. Update the install notes and regenerate checksums for the actual APK you intend to distribute. A locally signed build has a different certificate and hash from the supplied test APK. Test the exact file first. Use [GitHub CLI](https://cli.github.com/manual/gh_release_create) from the repository, adjusting the branch if necessary. Never push keystores, passwords or build directories.
+For your own release, choose a fresh tag and version code if these are already published. Use a clone of your repository. Copy the project files into it, confirm the license and review the changes. Update the install notes and regenerate checksums for the actual APK you intend to distribute. A locally signed build has a different certificate and hash from the supplied test APK. Test the exact file first. Use [GitHub CLI](https://cli.github.com/manual/gh_release_create) from the repository, adjusting the branch if necessary. Never push keystores, passwords or build directories.
 
 ```sh
 gh auth login
 git add .gitignore AndroidManifest.xml build.sh src res tests LICENSE README.md BETA-TERMS.md Apache-2.0.txt
 git diff --cached --stat
-git commit -m "Root Cleanup Beta 5"
+git commit -m "NBD Root Cleanup 2.0 Beta 6"
 git push origin HEAD
-git tag -a v1.0.0-beta.5 -m "Root Cleanup Beta 5"
-git push origin v1.0.0-beta.5
-git archive --format=zip --prefix=RootCleanup-1.0.0-beta.5/ -o build/RootCleanup-beta.5-source.zip v1.0.0-beta.5
-(cd build && sha256sum RootCleanup-beta.5.apk RootCleanup-beta.5-source.zip > RootCleanup-beta.5-SHA256SUMS.txt)
-gh release create v1.0.0-beta.5 build/RootCleanup-beta.5.apk build/RootCleanup-beta.5-source.zip build/RootCleanup-beta.5-SHA256SUMS.txt --verify-tag --draft --prerelease --title "Root Cleanup Beta 5" --notes "Adds app inventory, system folder coverage and optional shared installer checks. Review the README for signing and scan limits."
+git tag -a v2.0.0-beta.6 -m "NBD Root Cleanup 2.0 Beta 6"
+git push origin v2.0.0-beta.6
+git archive --format=zip --prefix=RootCleanup-2.0.0-beta.6/ -o build/NBD-RootCleanup-beta.6-source.zip v2.0.0-beta.6
+(cd build && sha256sum NBD-RootCleanup-beta.6.apk NBD-RootCleanup-beta.6-source.zip > NBD-RootCleanup-beta.6-SHA256SUMS.txt)
+gh release create v2.0.0-beta.6 build/NBD-RootCleanup-beta.6.apk build/NBD-RootCleanup-beta.6-source.zip build/NBD-RootCleanup-beta.6-SHA256SUMS.txt --verify-tag --draft --prerelease --title "NBD Root Cleanup 2.0 Beta 6" --notes "One main scan, separate app and APK results, and a three-step guide. Review the README for signing and scan limits."
 ```
 
 Review the draft on GitHub. Include hardware testing status and any signing-key change in the release notes. Keep **Set as a pre-release** selected and choose **Publish release** when ready. GitHub supplies source archives for the tag.

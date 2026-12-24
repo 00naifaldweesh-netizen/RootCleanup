@@ -1,33 +1,25 @@
-# Root Cleanup Beta Terms of Service
+# NBD Root Cleanup Beta Terms of Service
 
-Version 2 · 24 December 2026
+Version 3 · 24 December 2026
 
-## Your headset
+## Your choice
 
-Use this beta only on a headset you own or have permission to manage. Back up your files and saves first.
+Only scan a headset you own or may manage. Back up first. Scans read visible apps and system folders. Results can be wrong.
 
-## Deep scan
+## Optional access
 
-Only start this if you agree to review installed apps in this profile, including system apps, and search system folders for root tools. Names can match by accident. Check each result before acting.
+All files access allows broad reading and writing of shared files. Existing root can unlock protected checks. Only trust a manager you know. Revoke both grants after use.
 
-## Shared storage
+## Before removing anything
 
-Optional All files access allows broad reading and writing in shared storage. A separate choice lets the scan check file names and APK identities. Removing a downloaded APK permanently deletes that file. Turn off access in Android settings afterwards.
+You choose each change. Deleting an installer is permanent. Uninstalling can erase app data. Restarting can lose unsaved work. This app never deletes system files or installs root.
 
-## Root access
+## Offline beta
 
-The root guide and protected checks need existing root. A separate prompt lets you request it. Only trust a manager you recognize. It may remember your choice. Revoke access after use. This app cannot root the headset.
+No uploads or tracking. Agreement is saved locally. You can save a comparison and export logs. Neither includes your full app list or downloaded file names.
 
-## What can change
+## Limits
 
-Scans read app names, user ID and file details. You decide whether to open a manager, request an uninstall, delete one installer or restart. Uninstalls can erase app data. Restarting can lose unsaved work. This app never deletes system files.
+No guarantee of full removal or game access. The app never hides root or changes games. Provided as is without warranty under the MIT license.
 
-## Privacy
-
-Everything runs offline. This app remembers the terms revision locally. You can save one private scan for comparison and export a log yourself. The inventory and shared file names stay out of saved scans and logs. No analytics, accounts or uploads.
-
-## Beta limits
-
-Results can be incomplete or wrong. This app cannot guarantee full removal or game access. It never masks root or changes games. The software is provided as is, without warranty. The MIT license still applies.
-
-The app requires an unchecked-by-default agreement box and an explicit **Agree and continue** action. You can decline and exit. To withdraw, select **Review beta terms** on the home screen and choose **Withdraw agreement**. Turn off any shared storage or superuser grants separately. You can still use, modify and distribute the source under the [MIT license](LICENSE).
+The agreement box starts unchecked. Choose **Agree and continue** or **Decline and exit**. To withdraw, open **Help & beta terms** → **Review beta terms** → **Withdraw agreement**. Manage any storage or superuser grants separately. The [MIT license](LICENSE) applies to the source.
