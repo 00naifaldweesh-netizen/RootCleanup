@@ -27,6 +27,7 @@ public class QuestFlowTest {
     SharedPreferences prefs;
     View root;
     @Before public void start() {
+        org.robolectric.shadows.ShadowProcess.setUid(10102);
         prefs = RuntimeEnvironment.getApplication().getSharedPreferences("beta",0);
         prefs.edit().clear().commit();
         launch();
@@ -62,7 +63,12 @@ public class QuestFlowTest {
             boolean old=((CheckBox)v).isChecked();
             v.performClick();
             assertNotEquals(old,((CheckBox)v).isChecked());
-        } else assertTrue(v.performClick());
+        } else {
+            View clickable = v;
+            while (!clickable.isClickable() && clickable.getParent() instanceof View)
+                clickable = (View)clickable.getParent();
+            assertTrue("No action for "+s, clickable.performClick());
+        }
         idle();
     }
     private void agree() {
@@ -70,7 +76,7 @@ public class QuestFlowTest {
         assertFalse(get("Agree and continue").isEnabled());
         tap("I have read");
         tap("Agree and continue");
-        get("Request root scan");
+        get("Scan headset");
         assertEquals(FlowKt.TERMS_REVISION, prefs.getInt("terms",0));
     }
     private void confirm(boolean yes) {
@@ -86,22 +92,22 @@ public class QuestFlowTest {
     }
     @Test public void decline() {
         get("Beta Terms of Service");
-        assertNull(find(root,"Scan without root"));
-        assertNull(find(root,"Request root scan"));
+        assertNull(find(root,"Scan headset"));
+        assertNull(find(root,"Scan options"));
         tap("Decline and exit");
         assertTrue(app.isFinishing());
         assertTrue(prefs.getAll().isEmpty());
     }
     @Test public void termsAndCancellation() {
         agree();
-        tap("Request root scan");
+        tap("Scan options"); tap("Use existing root"); tap("Review root request");
         confirm(false);
-        get("Scan without root");
+        get("Use existing root");
         assertNull(find(root,"Start guided cleanup"));
         controller.pause().stop().destroy();
         launch();
-        get("Scan without root");
-        tap("Review beta terms");
+        get("Scan headset");
+        tap("Help & beta terms"); tap("Review beta terms");
         tap("Withdraw agreement");
         confirm(true);
         assertTrue(prefs.getAll().isEmpty());
@@ -110,14 +116,14 @@ public class QuestFlowTest {
     @Test public void limitedScanAndCompare() throws Exception {
         agree();
         Settings.Global.putInt(app.getContentResolver(),Settings.Global.BOOT_COUNT,23);
-        tap("Scan without root");
+        tap("Scan headset");
         waitFor("Scan results");
         assertNull(find(root,"Start guided cleanup"));
-        tap("View all checks");
+        tap("Details & log"); tap("View all checks");
         get("Root apps");
         get("Tiramisu");
         tap("Back to results");
-        tap("Save for comparison");
+        tap("Details & log"); tap("Save for comparison");
         confirm(true);
         waitFor("Before and after");
         get("Same boot");
@@ -151,18 +157,24 @@ public class QuestFlowTest {
         tap("Start guided cleanup");
         get("Open Tiramisu");
         assertNull(find(root,"Request restart"));
-        tap("I reviewed these");
-        get("Request restart");
-        tap("Request restart");
-        confirm(false);
-        assertNull(find(root,"Restart requested"));
+        assertFalse(get("Next – review apps").isEnabled());
         tap("Open Tiramisu");
         confirm(false);
         assertNull(shadowOf(app).getNextStartedActivity());
+        tap("I reviewed these");
+        tap("Next – review apps");
+        get("STEP 2 OF 3");
         String remove = find(root,"Uninstall Tiramisu")!=null ? "Uninstall Tiramisu" : "Settings for Tiramisu";
         tap(remove);
         confirm(false);
         assertNull(shadowOf(app).getNextStartedActivity());
+        tap("Next – restart instructions");
+        get("STEP 3 OF 3");
+        tap("Request restart");
+        confirm(false);
+        assertNull(find(root,"Restart requested"));
+        tap("Previous step");
+        get("STEP 2 OF 3");
         tap("End guide");
         get("Scan results");
         assertNull(find(root,"Request restart"));
@@ -173,7 +185,7 @@ public class QuestFlowTest {
         prefs.edit().putInt("terms",FlowKt.TERMS_REVISION+1).commit();
         launch();
         get("Beta Terms of Service");
-        assertNull(find(root,"Request root scan"));
+        assertNull(find(root,"Scan options"));
         assertFalse(get("Agree and continue").isEnabled());
     }
     @Test public void denialBlocksGuide() throws Exception {
@@ -187,7 +199,7 @@ public class QuestFlowTest {
         assertNull(find(root,"Start guided cleanup"));
         assertNull(find(root,"Request restart"));
         get("Permission denied");
-        get("Scan incomplete");
+        get("Some checks are unknown"); tap("Details & log");
         tap("Permissions & log");
         AlertDialog d=getLatestAlertDialog();
         assertTrue(d.isShowing());
@@ -195,23 +207,30 @@ public class QuestFlowTest {
     }
     @Test public void deepConsentAndOffByDefault() throws Exception {
         agree();
-        tap("Choose scan options");
+        tap("Scan options");
         assertFalse(((CheckBox)get("Use existing root")).isChecked());
-        assertFalse(((CheckBox)get("Include shared storage")).isChecked());
+        assertFalse(((CheckBox)get("Check shared files")).isChecked());
         tap("Use existing root");
-        tap("Review and scan");
+        tap("Review root request");
         confirm(false);
-        get("Review and scan");
+        get("Review root request");
         assertNull(find(root,"Scan results"));
         tap("Use existing root");
-        tap("Review and scan");
+        tap("Scan headset");
         confirm(true);
         waitFor("Scan results");
-        get("Checked without root");
+        Field report = MainActivity.class.getDeclaredField("report");
+        report.setAccessible(true);
+        ScanReport current = (ScanReport)report.get(app);
+        assertFalse(current.getRequested());
+        assertFalse(current.getDeep().getUsedRoot());
+        assertNull(current.getDeep().getShared());
+        assertEquals(Result.UNKNOWN,current.getRoot().getResult());
+        get("Root test was off"); tap("Details & log");
         tap("Browse all apps");
         tap("Search all apps");
         tap("Back to results");
-        tap("Review folders");
+        tap("System files");
         get("Folder coverage");
         get("/data/adb");
         get("Could not check");
@@ -237,12 +256,13 @@ public class QuestFlowTest {
     @Test public void protectSystemAndCancelInstaller() throws Exception {
         agree();
         simulatedDeep(new InstalledApp("example.system","Magisk example",true,false,false,1002,1L));
-        tap("Review apps");
+        tap("Known apps");
         get("Read-only");
         assertNull(find(root,"Uninstall app"));
         assertNull(find(root,"Review in settings"));
+        assertNull(find(root,"Review removal"));
         tap("Back to results");
-        tap("Review shared files");
+        tap("Shared files");
         get("Download/test.apk");
         tap("Delete installer");
         confirm(false);
@@ -256,10 +276,10 @@ public class QuestFlowTest {
     }
     @Test public void changedAppStopsUninstall() throws Exception {
         agree();
-        simulatedDeep(new InstalledApp("missing.app","Magisk client",false,false,false,10101,2L));
-        tap("Review apps");
-        get("App name contains");
-        String action=find(root,"Uninstall app")!=null?"Uninstall app":"Review in settings";
+        simulatedDeep(new InstalledApp("com.sukisu.nova","SukiSU Nova",false,false,false,10101,2L));
+        tap("Known apps");
+        get("com.sukisu.nova");
+        String action=find(root,"Uninstall SukiSU")!=null?"Uninstall SukiSU":"Settings for SukiSU";
         tap(action);
         confirm(false);
         assertNull(shadowOf(app).getNextStartedActivity());
@@ -267,5 +287,69 @@ public class QuestFlowTest {
         confirm(true);
         assertTrue(getLatestAlertDialog().isShowing());
         assertNull(shadowOf(app).getNextStartedActivity());
+    }
+
+    @Test public void fileManagerPermissionIsOnlyAClue() throws Exception {
+        agree();
+        simulatedDeep(new InstalledApp("example.files","Files",false,false,true,10101,2L));
+        tap("Known apps");
+        get("Possible matches");
+        get("Declares ACCESS_SUPERUSER");
+        assertNull(find(root,"Uninstall app"));
+        assertNull(find(root,"Review in settings"));
+        assertNull(find(root,"Review removal"));
+        tap("Back to results");
+        get("Review file matches");
+    }
+
+    @Test public void installersWithoutInstalledApp() throws Exception {
+        agree();
+        List<Download> files = new ArrayList<>();
+        for (int i = 0; i < 4; ++i)
+            files.add(new Download("Download/sample"+i+".apk","com.sukisu.nova","digest",10L,30L));
+        List<Finding> ids = new ArrayList<>();
+        for (String id : ResultKt.getApps().keySet()) ids.add(ResultKt.packageFinding(id,Result.NO));
+        DeepReport deep = new DeepReport(new AppList(Collections.emptyList(),false),
+            Collections.singletonList(new Folder("/data/adb",Collections.emptyList(),false)),
+            new Shared(files,17,true),false);
+        ScanReport r = new ScanReport(ResultKt.rootUnknown("No grant"),ids,Collections.emptyList(),false,Collections.emptyMap(),deep);
+        Field f=MainActivity.class.getDeclaredField("report");
+        f.setAccessible(true);
+        f.set(app,r);
+        Method render=MainActivity.class.getDeclaredMethod("render",ScanReport.class);
+        render.setAccessible(true);
+        render.invoke(app,r);
+        idle();
+        get("Installer files found");
+        get("Root access   ·   Could not check");
+        get("Known apps   ·   Not found");
+        get("System files   ·   Could not check");
+        get("Shared files   ·   Found");
+        get("SukiSU Nova × 4");
+        assertNull(find(root,"Review apps (0)"));
+        assertNull(find(root,"0 found"));
+        tap("Review shared files");
+        get("SukiSU Nova   ·   4 installers");
+        tap("Delete installer");
+        confirm(false);
+        get("Download/sample0.apk");
+        app.onBackPressed();
+        get("Scan results");
+    }
+    @Test public void oldRevisionAndFileGrantDoNotAuthorizeScan() {
+        controller.pause().stop().destroy();
+        prefs.edit().putInt("terms",2).commit();
+        launch();
+        agree();
+        assertNull(find(root,"Use existing root"));
+        tap("Scan options");
+        tap("Allow files access");
+        confirm(false);
+        assertNull(shadowOf(app).getNextStartedActivity());
+        app.onActivityResult(31,0,null);
+        assertFalse(((CheckBox)get("Check shared files")).isChecked());
+        assertFalse(((CheckBox)get("Use existing root")).isChecked());
+        get("Access is still off");
+        assertNull(find(root,"Scan results"));
     }
 }

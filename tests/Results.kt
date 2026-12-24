@@ -209,4 +209,21 @@ fun main() {
     check("Deep scan" in log.snapshot() && "private.manager" !in log.snapshot() && "root file" !in log.snapshot())
     check(Snapshot.of(incomplete, 2) == Snapshot.of(incomplete.copy(deep = deep), 2))
     println("Passed scan scope, offline tree fixture, fallback, app safety, APK eligibility, migration and private-name exclusion")
+
+    val copies = (1..4).map { apk.copy(relative = "Download/copy$it.apk",id = "com.sukisu.nova") }
+    val stored = DeepReport(AppList(emptyList(),false),listOf(Folder("/system",emptyList(),false)),Shared(copies,26,true),false)
+    val downloadsOnly = Overview(allBlocked.copy(deep = stored),false)
+    check(downloadsOnly.next == Next.DOWNLOADS && downloadsOnly.known.isEmpty())
+    check(downloadsOnly.appStatus == Result.NO && downloadsOnly.fileStatus == Result.UNKNOWN)
+    check(downloadsOnly.storageStatus == Result.YES && downloadsOnly.storageNote == "SukiSU Nova × 4")
+    check(downloadsOnly.pathUnknown == 4 && downloadsOnly.incompleteFolders == 1)
+    val pathsOnly = Overview(ksud.copy(deep = stored.copy(areas = listOf(Folder("/data",listOf("/data/adb/ksud"),true)))),true)
+    check(pathsOnly.next == Next.PATHS && pathsOnly.paths.size == 1)
+    check(Overview(twoManagers.copy(deep = stored),false).next == Next.APPS)
+    check(Overview(audited.copy(deep = stored),false).next == Next.GUIDE)
+    val partial = Overview(incomplete.copy(deep = stored.copy(inventory = AppList(emptyList(),true),shared = null)),true)
+    check(partial.next == Next.COMPARE && partial.appStatus == Result.UNKNOWN && partial.storageStatus == Result.UNKNOWN)
+    check(Overview(incomplete.copy(deep = stored.copy(inventory = inventory)),false).next == Next.CLUES)
+    check(Overview(incomplete,false).next == Next.HELP)
+    println("Passed Beta 6 result routing, partial coverage, duplicate path and installer-only checks")
 }
