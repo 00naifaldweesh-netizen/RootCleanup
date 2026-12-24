@@ -16,12 +16,12 @@ assert re.findall(r"uses-permission: name='([^']+)'", dump("permissions", apk)) 
     "android.permission.REQUEST_DELETE_PACKAGES"]
 badging = dump("badging", apk)
 assert "org.questtools.rootcleanup.MainActivity" in badging
-assert "versionCode='3' versionName='1.0.0-beta.3'" in badging
+assert "versionCode='4' versionName='1.0.0-beta.4'" in badging
 with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None
     dex = z.read("classes.dex")
     assert b"Lorg/questtools/rootcleanup/MainActivity;" in dex
-    assert all(s in dex for s in (b'Permissions & log', b'Request root scan', b'/system/bin/stat', b'SessionLog;', b'RootCleanup-'))
+    assert all(s in dex for s in (b'Permissions & log', b'Request root scan', b'/system/bin/stat', b'SessionLog;', b'Beta Terms of Service', b'Agree and continue', b'Decline and exit', b'Start guided cleanup', b'Compare scans', b'/system/bin/svc power reboot', b'RootCleanup-', b'symbolic link', b'EntryKind;'))
     assert all(i.encode() in dex for i in ids + ["/data/adb/ksud", "/data/adb/ksu/bin/ksud"])
     assert not any(x.endswith((".p12", ".keystore", ".jks")) for x in z.namelist())
 print("Passed APK integrity, version, permissions, visibility, activity and DEX checks")

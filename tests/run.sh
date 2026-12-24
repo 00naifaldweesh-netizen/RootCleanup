@@ -10,6 +10,6 @@ else
     compiler=("$KOTLIN_HOME/bin/kotlinc")
 fi
 "${compiler[@]}" -no-stdlib -no-reflect -classpath "$std" -jvm-target 1.8 \
-  src/Result.kt src/RootTest.kt src/SessionLog.kt tests/Results.kt -d build/tests.jar
+  src/Result.kt src/Flow.kt src/Restart.kt src/RootTest.kt src/SessionLog.kt tests/Results.kt -d build/tests.jar
 java -cp "build/tests.jar:$std" org.questtools.rootcleanup.ResultsKt
 python3 tests/check.py "${1:-build/RootCleanup-test.apk}"

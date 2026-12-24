@@ -69,6 +69,11 @@ fun main() {
     """.trimIndent() + "\n"
     val granted = simulated(mock + script)
     check(granted.root.result == Result.YES)
+    check(granted.paths.values.first().kind == EntryKind.FILE)
+    check(simulated(mock.replace("echo 81ed","echo a1ff") + script).paths.values.first().kind == EntryKind.LINK)
+    check(simulated(mock.replace("echo 81ed","echo 41ed") + script).paths.values.first().kind == EntryKind.OTHER)
+    check(simulated(mock.replace("echo 81ed","echo 8") + script).paths.values.first().result == Result.UNKNOWN)
+    check(parseReply(0,"0\nF\nL\nD\nN").paths.values.map{it.kind} == listOf(EntryKind.FILE,EntryKind.LINK,null,null))
     check(granted.paths.values.map { it.result } == listOf(Result.YES, Result.NO, Result.UNKNOWN, Result.UNKNOWN))
     check(granted.paths.values.elementAt(2).advice.contains("denied"))
     check(simulated(mock.replace("echo 0;", "echo 10345;") + script).root.result == Result.NO)
@@ -93,5 +98,54 @@ fun main() {
     check(log.snapshot().lines().count { it.contains("Uninstall requested") } == 8)
     log.clear()
     check(log.empty && log.snapshot().isEmpty())
+    check(!hasAgreement(0) && !hasAgreement(TERMS_REVISION + 1) && hasAgreement(TERMS_REVISION))
+    check(!canGuide(false, audited) && canGuide(true, audited))
+    check(!canGuide(true, audited.copy(requested = false)))
+    check(!canGuide(true, audited.copy(root = refused.root)))
+    check(!canGuide(true, audited.copy(root = rootResponse(0, "10324"))))
+    check(restartSince(null, 3) == Restart.UNKNOWN && restartSince(8, null) == Restart.UNKNOWN)
+    check(restartSince(4, 3) == Restart.UNKNOWN && restartSince(-1, 0) == Restart.UNKNOWN)
+    check(restartSince(14, 14) == Restart.SAME && restartSince(14, 15) == Restart.LATER)
+    check(uptimeText(10000) == "under a minute" && uptimeText(37860000) == "10 h 31 min")
+    // Replay the observed six findings, two manager removals and a limited
+    // follow-up on the next boot with unreadable protected locations.
+    val example = twoManagers.copy(root = granted.root, requested = true,
+        ordinaryFiles = paths.map { fileFinding(it, if (it == "/system/bin/su" ||
+            it.endsWith("/ksud")) Result.YES else Result.NO) })
+    check(example.found == 6)
+    val afterRemoval = example.copy(packages = noApps)
+    check(afterRemoval.found == 4)
+    val saved = Snapshot.of(example, 44)
+    check(Snapshot.read(saved.encode()) == saved)
+    check(Snapshot.read(Snapshot.of(example,null).encode()) == Snapshot.of(example,null))
+    check(Snapshot.of(example.copy(ordinaryFiles = example.ordinaryFiles + custom),44) == saved)
+    check("private-path" !in saved.encode() && "/other/bin/magisk" !in saved.rows)
+    for (bad in listOf(null,"", "3|44|?", "1|-2|", saved.encode().dropLast(1),
+        saved.encode()+"x",saved.encode().replace('Y','X'),saved.encode().replace("44","-6"))) {
+        check(Snapshot.read(bad)==null)
+    }
+    val beforeReboot = Comparison(saved,Snapshot.of(afterRemoval,44))
+    check(beforeReboot.restart == Restart.SAME && beforeReboot.seenAgain==4 && beforeReboot.noLongerSeen==2)
+    val afterReboot = Comparison(saved,Snapshot.of(allBlocked,45))
+    check(afterReboot.restart==Restart.LATER && afterReboot.seenAgain==0)
+    check(afterReboot.hiddenNow==3 && afterReboot.noLongerSeen==3)
+    check(afterReboot.text().contains("Root access  •  Found  →  Could not check"))
+    check("private-path" !in afterReboot.text() && "/other/bin/" !in afterReboot.text())
+    log.recordScan(allBlocked,123,true,afterReboot,60000)
+    check("Restart detected" in log.snapshot() && "0 h 1 min" in log.snapshot())
+    log.note(Event.RESTART)
+    check("Requested a normal restart" in log.snapshot())
+    // Replace the entire power operation and UID probe with simulation stubs.
+    val trial = restartCommand.replace("/system/bin/id","test_id")
+        .replace("exec /system/bin/svc power reboot","echo simulated")
+    fun powerTest(id: String): Pair<Int,String> {
+        val p = ProcessBuilder("/bin/sh","-c","test_id() { echo $id; }\n$trial").start()
+        return p.waitFor() to p.inputStream.bufferedReader().readText()
+    }
+    check(powerTest("0") == (0 to "simulated\n"))
+    check(powerTest("12345") == (1 to ""))
+    check(powerTest("unknown") == (1 to ""))
+    check(restartCommand.lines().last() == "exec /system/bin/svc power reboot")
+    println("Passed consent and guide gates, simulated power command, restart counter, six-to-four replay, persisted comparison and privacy")
     println("Passed UID parsing, path and app lists, simulated manager and stat replies, timeout, result merging, log privacy, limits and clearing")
 }
