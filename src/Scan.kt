@@ -17,8 +17,13 @@ fun installed(pm: PackageManager, pkg: String): Result = try {
 }
 
 fun inspectFile(path: String): Finding = try {
-    Os.lstat(path) // Includes dangling symlinks. Never follow a link to delete it.
-    fileFinding(path, Result.YES)
+    val mode = Os.lstat(path).st_mode
+    val kind = when {
+        OsConstants.S_ISLNK(mode) -> EntryKind.LINK
+        OsConstants.S_ISREG(mode) -> EntryKind.FILE
+        else -> EntryKind.OTHER
+    }
+    fileFinding(path, Result.YES, kind = kind)
 } catch (e: ErrnoException) {
     when (e.errno) {
         OsConstants.ENOENT -> fileFinding(path, Result.NO)
@@ -36,7 +41,7 @@ fun scan(pm: PackageManager, request: Boolean): ScanReport {
     val check = when {
         Os.getuid() == 0 -> RootCheck(rootResponse(0, "0"))
         request -> testSu()
-        else -> RootCheck(rootUnknown("No request made. The optional root scan needs an existing root manager."))
+        else -> RootCheck(rootUnknown("No root request was made. Use a trusted existing manager for a root scan. Do not root again to check."))
     }
     return ScanReport(check.root, packages, paths, request, check.paths)
 }

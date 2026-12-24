@@ -4,11 +4,16 @@ enum class Result(val label: String) {
     YES("Found"), NO("Not found"), UNKNOWN("Could not check")
 }
 
+enum class EntryKind(val label: String) {
+    FILE("file"), LINK("symbolic link"), OTHER("entry")
+}
+
 data class Finding(
     val name: String,
     val detail: String,
     val result: Result,
-    val advice: String = ""
+    val advice: String = "",
+    val kind: EntryKind? = null
 )
 
 data class ScanReport(
@@ -39,9 +44,9 @@ data class ScanReport(
         else -> "No match in these checks"
     }
     val summary = when {
-        root.result == Result.YES -> "Review the removal steps before uninstalling any tools."
+        root.result == Result.YES -> "Save this scan before removing apps. Uninstalling a manager can leave root active until a restart."
         found > 0 -> "A matching app or file alone cannot confirm active root."
-        uncertain > 0 -> "An unanswered check does not mean root was found. This scan cannot rule it out."
+        uncertain > 0 -> "Some checks are unknown. This result cannot rule out root."
         else -> "Only this profile and visible paths were checked. Other apps may see different results."
     }
 }
@@ -81,17 +86,16 @@ fun markerPaths(path: String?): List<String> {
     return entries.distinct()
 }
 
-fun fileFinding(path: String, result: Result, reason: String = ""): Finding {
+fun fileFinding(path: String, result: Result, reason: String = "", kind: EntryKind? = null): Finding {
     val tool = path.substringAfterLast('/')
     val explanation = when (result) {
         Result.UNKNOWN -> reason.ifBlank { "Android could not inspect this path. The file may or may not exist." }
         Result.NO -> ""
-        Result.YES -> {
-            val which = if (tool == "ksud") "the KernelSU or SukiSU tool you used" else "your original root tool"
-            "Follow the removal guide for $which, then fully power off and restart. If this entry remains, ask for help. Never delete a system file by name."
-        }
+        Result.YES -> pathGuide(path)
     }
-    return Finding("$tool file or link", path, result, explanation)
+    val presentKind = kind.takeIf { result == Result.YES }
+    val label = presentKind?.label ?: "file or link"
+    return Finding("$tool $label", path, result, explanation, presentKind)
 }
 
 fun uidResult(exit: Int, output: String): Result {

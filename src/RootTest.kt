@@ -26,7 +26,10 @@ internal val scanCommand = """
       if rc_status=$(/system/bin/stat -c %f "${'$'}rc_path" 2>&1); then
         case "${'$'}rc_status" in
           ''|*[!0-9a-fA-F]*) echo U ;;
-          *) echo Y ;;
+          [aA]???) echo L ;;
+          8???) echo F ;;
+          ????) echo Y ;;
+          *) echo U ;;
         esac
       else
         case "${'$'}rc_status" in
@@ -49,12 +52,14 @@ internal fun parseReply(exit: Int, reply: String): RootCheck {
     val uid = rootResponse(0, first)
     if (uid.result == Result.NO && lines.size == 1) return RootCheck(uid)
     if (first != "0" || lines.size != 1 + protectedPaths.size ||
-        lines.drop(1).any { it !in setOf("Y", "N", "U", "D") }) {
+        lines.drop(1).any { it !in setOf("Y", "N", "U", "D", "L", "F") }) {
         return unknown("Incomplete or unexpected su response. No protected results were used.")
     }
     val results = protectedPaths.mapIndexed { index, path ->
         path to when (lines[index + 1]) {
-            "Y" -> fileFinding(path, Result.YES)
+            "Y" -> fileFinding(path, Result.YES, kind = EntryKind.OTHER)
+            "F" -> fileFinding(path, Result.YES, kind = EntryKind.FILE)
+            "L" -> fileFinding(path, Result.YES, kind = EntryKind.LINK)
             "N" -> fileFinding(path, Result.NO)
             "D" -> fileFinding(path, Result.UNKNOWN, "Access was denied even with root. The file may or may not exist.")
             else -> fileFinding(path, Result.UNKNOWN, "The root check could not verify this path.")
