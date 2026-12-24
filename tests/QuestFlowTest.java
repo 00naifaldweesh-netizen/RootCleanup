@@ -193,4 +193,79 @@ public class QuestFlowTest {
         assertTrue(d.isShowing());
         assertNotNull(find(d.getWindow().getDecorView(),"Root access • Could not check"));
     }
+    @Test public void deepConsentAndOffByDefault() throws Exception {
+        agree();
+        tap("Choose scan options");
+        assertFalse(((CheckBox)get("Use existing root")).isChecked());
+        assertFalse(((CheckBox)get("Include shared storage")).isChecked());
+        tap("Use existing root");
+        tap("Review and scan");
+        confirm(false);
+        get("Review and scan");
+        assertNull(find(root,"Scan results"));
+        tap("Use existing root");
+        tap("Review and scan");
+        confirm(true);
+        waitFor("Scan results");
+        get("Checked without root");
+        tap("Browse all apps");
+        tap("Search all apps");
+        tap("Back to results");
+        tap("Review folders");
+        get("Folder coverage");
+        get("/data/adb");
+        get("Could not check");
+        tap("Back to results");
+        assertNull(find(root,"Start guided cleanup"));
+    }
+
+    private void simulatedDeep(InstalledApp item) throws Exception {
+        Download file = new Download("Download/test.apk","tir.am.isu","testDigest",12L,42L);
+        DeepReport deep = new DeepReport(new AppList(Collections.singletonList(item),false),
+            Collections.singletonList(new Folder("/system",Collections.singletonList("/system/bin/su"),false)),
+            new Shared(Collections.singletonList(file),3,false),false);
+        ScanReport r = new ScanReport(ResultKt.rootUnknown("No grant"),Collections.<Finding>emptyList(),
+            Collections.<Finding>emptyList(),false,Collections.<String,Finding>emptyMap(),deep);
+        Field f=MainActivity.class.getDeclaredField("report");
+        f.setAccessible(true);
+        f.set(app,r);
+        Method render=MainActivity.class.getDeclaredMethod("render",ScanReport.class);
+        render.setAccessible(true);
+        render.invoke(app,r);
+        idle();
+    }
+    @Test public void protectSystemAndCancelInstaller() throws Exception {
+        agree();
+        simulatedDeep(new InstalledApp("example.system","Magisk example",true,false,false,1002,1L));
+        tap("Review apps");
+        get("Read-only");
+        assertNull(find(root,"Uninstall app"));
+        assertNull(find(root,"Review in settings"));
+        tap("Back to results");
+        tap("Review shared files");
+        get("Download/test.apk");
+        tap("Delete installer");
+        confirm(false);
+        get("Download/test.apk");
+        tap("Delete installer");
+        confirm(true);
+        waitFor("Shared files");
+        get("Download/test.apk");
+        assertTrue(getLatestAlertDialog().isShowing());
+        assertNull(shadowOf(app).getNextStartedActivity());
+    }
+    @Test public void changedAppStopsUninstall() throws Exception {
+        agree();
+        simulatedDeep(new InstalledApp("missing.app","Magisk client",false,false,false,10101,2L));
+        tap("Review apps");
+        get("App name contains");
+        String action=find(root,"Uninstall app")!=null?"Uninstall app":"Review in settings";
+        tap(action);
+        confirm(false);
+        assertNull(shadowOf(app).getNextStartedActivity());
+        tap(action);
+        confirm(true);
+        assertTrue(getLatestAlertDialog().isShowing());
+        assertNull(shadowOf(app).getNextStartedActivity());
+    }
 }

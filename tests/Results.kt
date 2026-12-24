@@ -10,7 +10,7 @@ fun main() {
         check(uidResult(0, value) == Result.UNKNOWN)
     }
     val ids = listOf("tir.am.isu", "com.sukisu.nova", "com.lumi.singularity",
-        "com.singularity.magisk", "com.topjohnwu.magisk")
+        "com.singularity.magisk", "com.topjohnwu.magisk", "me.weishu.kernelsu", "me.bmax.apatch")
     check(apps.keys.toList() == ids)
     check(ids.all { packageFinding(it, Result.YES).advice.isNotBlank() })
     check(packageFinding("tir.am.isu", Result.YES).advice.contains("Root on Boot"))
@@ -148,4 +148,65 @@ fun main() {
     check(restartCommand.lines().last() == "exec /system/bin/svc power reboot")
     println("Passed consent and guide gates, simulated power command, restart counter, six-to-four replay, persisted comparison and privacy")
     println("Passed UID parsing, path and app lists, simulated manager and stat replies, timeout, result merging, log privacy, limits and clearing")
+    val legacy = "1|44|YNNYNN" + "N".repeat(markerPaths(null).size)
+    val migrated = checkNotNull(Snapshot.read(legacy))
+    check(migrated.rows["com.lumi.singularity"] == Result.YES && migrated.rows["me.bmax.apatch"] == Result.UNKNOWN)
+    check(Snapshot.read(migrated.encode()) == migrated)
+    val a = InstalledApp("private.manager", "Magi-sk Alpha", false, true, false, 11023, 1)
+    val b = a.copy(id = "org.user.root", label = "Root checker")
+    val c = b.copy(id = "com.headset.core", system = true, superuser = true)
+    val inventory = AppList(listOf(a,b,c), false)
+    check(inventory.review == listOf(a,c) && inventory.select(1,"ALPHA")==listOf(a))
+    check(inventory.select(2,"core")==listOf(c) && inventory.select(3,"").size == 3)
+    check(a.removable("org.test") && !a.removable(a.id) && !c.removable(a.id))
+    check(!a.copy(id="bad\n.id").removable("org.test"))
+    check(nameClue("org.questtools.rootcleanup")==null && nameClue("SukiSU-Nova") != null)
+    check(readable("text\u202emock\n") == "text�mock�")
+    val apk = Download("Download/root file.APK", "tir.am.isu", "digest", 20, 100)
+    check(apk.deletable && !apk.copy(id = "other.app").deletable && !apk.copy(fingerprint = null).deletable)
+    for (bad in listOf("Download/../file.apk", "Download/a/b.apk", "Download/foo.apk.zip", "/Download/foo.apk",
+        "Android/data/a.apk", "Download/abc\n.apk", "Download/a\u202e.apk", "download/other.apk"))
+        check(!apk.copy(relative = bad).deletable)
+    val reply = "RC5\u0000/system/bin/su\u0000OK\u0000UNKNOWN\u0000" + "OK\u0000".repeat(areas.size - 2)
+    val folders = parseAreas(reply)
+    check(folders.size == areas.size && folders.first().hits == listOf("/system/bin/su"))
+    check(folders.first().status == Result.YES && folders[1].status == Result.UNKNOWN && folders[2].status == Result.NO)
+    for (bad in listOf("", reply.dropLast(1), "stderr"+reply, reply+"X", reply.replace("bin","../bin"),
+            reply.replace("bin", "dir\nOK"), reply.replace("system","vendor"))) check(parseAreas(bad).none { it.complete })
+    val tries = mutableListOf<Boolean>()
+    val denied = deepSearch(true) { cmd, grant ->
+        tries += grant
+        if (grant) { check(cmd.startsWith(scanCommand)); null } else { check(cmd == searchCommand); reply }
+    }
+    check(tries == listOf(true,false) && denied.first.root.result == Result.UNKNOWN && denied.second == folders)
+    val good = deepSearch(true) { _, grant -> check(grant); "0\nF\nL\nD\nU\n$reply" }
+    check(good.first.root.result == Result.YES && good.second == folders)
+    val off = deepSearch(false) { _, grant -> check(!grant); null }
+    check(off.second.all { it.status == Result.UNKNOWN } && off.first.root.result == Result.UNKNOWN)
+    check("rm " !in searchCommand && "-delete" !in searchCommand && "-exec" !in searchCommand)
+    check("abc".byteInputStream().readNBytesCompat(3) == "abc" && "abcd".byteInputStream().readNBytesCompat(3)==null)
+    // Run the actual traversal command on a disposable tree with no root or device paths.
+    val temp = java.nio.file.Files.createTempDirectory("rc5").toFile()
+    try {
+        temp.resolve("system/bin").mkdirs()
+        temp.resolve("system/bin/su").writeText("synthetic")
+        temp.resolve("unused").mkdir()
+        temp.resolve("unused/magisk").writeText("synthetic")
+        java.nio.file.Files.createSymbolicLink(temp.resolve("system/alias").toPath(), temp.resolve("unused").toPath())
+        val sandboxed = searchCommand.replace("/system/bin/find", "find")
+            .replace(areas.joinToString(" "),areas.joinToString(" ") { temp.path + it })
+        val proc = ProcessBuilder("/bin/sh","-c",sandboxed).redirectErrorStream(true).start()
+        val data = proc.inputStream.bufferedReader().readText().replace(temp.path, "")
+        check(proc.waitFor() == 0)
+        val scan = parseAreas(data)
+        check(scan.first().complete && scan.first().hits == listOf("/system/bin/su"))
+        check(scan.drop(1).all { it.status == Result.UNKNOWN })
+        check(temp.resolve("system/bin/su").readText() == "synthetic")
+    } finally { temp.deleteRecursively() }
+    val deep = DeepReport(inventory, folders, Shared(listOf(apk), 13, true), false)
+    log.clear()
+    log.recordScan(incomplete.copy(deep = deep), 100, true)
+    check("Deep scan" in log.snapshot() && "private.manager" !in log.snapshot() && "root file" !in log.snapshot())
+    check(Snapshot.of(incomplete, 2) == Snapshot.of(incomplete.copy(deep = deep), 2))
+    println("Passed scan scope, offline tree fixture, fallback, app safety, APK eligibility, migration and private-name exclusion")
 }
